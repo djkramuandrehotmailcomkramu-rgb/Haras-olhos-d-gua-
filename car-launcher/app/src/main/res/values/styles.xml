@@ -1,0 +1,23 @@
+<resources>
+    <color name="bg">#0B0F14</color>
+    <color name="card">#161D26</color>
+    <color name="accent">#2EE6A6</color>
+    <color name="text">#F2F5F8</color>
+    <color name="muted">#8A97A6</color>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+    </style>
+    <style name="Ctl">
+        <item name="android:layout_width">92dp</item>
+        <item name="android:layout_height">92dp</item>
+        <item name="android:layout_margin">10dp</item>
+        <item name="android:background">@drawable/btn_round</item>
+        <item name="android:scaleType">centerInside</item>
+        <item name="android:padding">22dp</item>
+    </style>
+</resources>

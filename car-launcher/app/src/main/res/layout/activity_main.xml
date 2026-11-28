@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <LinearLayout
+        android:id="@+id/home"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="24dp">
+
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1" android:orientation="vertical"
+                android:gravity="center_vertical" android:paddingEnd="16dp">
+                <TextClock
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                    android:textColor="@color/text" android:textSize="88sp"
+                    android:fontFamily="sans-serif-light" />
+                <TextClock
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:format24Hour="EEEE, d 'de' MMMM" android:format12Hour="EEEE, d 'de' MMMM"
+                    android:textColor="@color/muted" android:textSize="22sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1.4" android:orientation="vertical"
+                android:background="@drawable/card_bg" android:padding="28dp"
+                android:gravity="center">
+                <TextView android:id="@+id/title"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Nenhuma música tocando" android:textColor="@color/text"
+                    android:textSize="28sp" android:textStyle="bold" android:singleLine="true"
+                    android:ellipsize="marquee" android:gravity="center" />
+                <TextView android:id="@+id/artist"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textColor="@color/muted" android:textSize="20sp" android:singleLine="true"
+                    android:gravity="center" android:layout_marginTop="4dp" />
+                <LinearLayout
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:layout_marginTop="24dp">
+                    <ImageButton android:id="@+id/prev" style="@style/Ctl"
+                        android:src="@android:drawable/ic_media_previous" />
+                    <ImageButton android:id="@+id/play" style="@style/Ctl"
+                        android:src="@android:drawable/ic_media_play" />
+                    <ImageButton android:id="@+id/next" style="@style/Ctl"
+                        android:src="@android:drawable/ic_media_next" />
+                </LinearLayout>
+                <TextView android:id="@+id/perm"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Toque para ativar o controle de mídia"
+                    android:textColor="@color/accent" android:textSize="16sp"
+                    android:padding="12dp" android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="112dp"
+            android:orientation="horizontal" android:layout_marginTop="20dp">
+            <LinearLayout android:id="@+id/dock"
+                android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1" android:orientation="horizontal" />
+            <LinearLayout android:id="@+id/allApps"
+                android:layout_width="112dp" android:layout_height="match_parent"
+                android:background="@drawable/tile_bg" android:gravity="center"
+                android:orientation="vertical" android:layout_marginStart="12dp"
+                android:clickable="true">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="⠿" android:textColor="@color/accent" android:textSize="36sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Apps" android:textColor="@color/text" android:textSize="16sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/drawer"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:background="@color/bg"
+        android:padding="24dp" android:visibility="gone">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Todos os apps  (segure um app para fixar na tela inicial)"
+            android:textColor="@color/muted" android:textSize="16sp" android:layout_marginBottom="12dp" />
+        <GridView android:id="@+id/grid"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:numColumns="auto_fit" android:columnWidth="120dp"
+            android:verticalSpacing="12dp" android:horizontalSpacing="12dp"
+            android:stretchMode="columnWidth" android:scrollbars="none"
+            android:overScrollMode="never" />
+    </LinearLayout>
+</FrameLayout>
