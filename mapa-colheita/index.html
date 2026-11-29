@@ -166,7 +166,7 @@ select.pick{width:100%;min-height:48px;border-radius:12px;border:2px solid var(-
 /* =========================================================
    Mapa de Colheita — app único (HTML/CSS/JS), sem servidor.
    ========================================================= */
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 const PALETTE = ['#F2C14E','#3FA7D6','#E4572E','#7BC043','#A855C7','#2EC4B6','#FF8FAB','#8D6E63','#1F5FBF','#FF9F1C','#9ACD32','#C2185B','#00897B','#6D4C41','#B39DDB','#D4E157','#546E7A','#EF6C00'];
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -640,7 +640,7 @@ function draw() {
     for (const [p, i] of shown) {
       let d = ''; for (const rg of p.regions) for (const r of rg.n) d += path(r);
       const sp = isSel && selPart === i;
-      body += `<path d="${d}" fill="${cor(p.ck)}" fill-opacity="${p.colhido ? 0.9 : 0.55}" fill-rule="evenodd" stroke="${sp ? '#fff' : 'rgba(20,12,6,.6)'}" stroke-width="${sp ? 3.5 : 1}" stroke-linejoin="round"/>`;
+      body += `<path d="${d}" fill="${cor(p.ck)}" fill-opacity="${p.colhido ? 0.92 : isSel ? 0.88 : 0.72}" fill-rule="evenodd" stroke="${sp ? '#fff' : isSel ? 'rgba(255,255,255,.85)' : 'rgba(20,12,6,.6)'}" stroke-width="${sp ? 3.5 : isSel ? 1.6 : 1}" stroke-linejoin="round"/>`;
     }
     let d = ''; for (const pl of it.polys) for (const r of pl.n) d += path(r);
     body += `<path d="${d}" fill="none" stroke="${isSel ? '#fff' : '#1b120b'}" stroke-width="${isSel ? 4 : 1.8}" stroke-linejoin="round"/>`;
@@ -834,7 +834,7 @@ function resumoTexto() {
   return t.trim();
 }
 function render() {
-  $('#sub').textContent = (S.fazenda ? `${S.fazenda} · ${D.items.length} talhões · ${F0.format(D.stats.ha)} ha` : 'Importe o mapa e a planilha') + ` · v${VERSION}`;
+  $('#sub').textContent = (S.fazenda ? `${S.fazenda} · ${F0.format(D.stats.ha)} ha` : 'Importe o mapa e a planilha') + ` · v${VERSION}`;
   renderMapa(); renderTalhoes(); renderCult(); renderResumo(); req();
 }
 function refresh() { derive(); save(); render(); }
@@ -1058,7 +1058,11 @@ document.addEventListener('click', async e => {
     case 'cult': S.ui.cult = S.ui.cult === k ? '' : k; save(); render(); fitAll(); break;
     case 'cultMap': S.ui.cult = k; save(); render(); setTab('mapa'); fitAll(); break;
     case 'open': openTalhao(k, true); break;
-    case 'verMapa': { const it = D.byKey.get(k); closeSheet(); sel = k; selPart = -1; setTab('mapa'); fitBox(it.bb, 0.6); break; }
+    case 'verMapa': {
+      const it = D.byKey.get(k); closeSheet();
+      if (!visible().includes(it)) { S.ui.cult = ''; S.ui.falta = false; save(); render(); toast('Filtros removidos para mostrar o talhão.'); }
+      sel = k; selPart = -1; setTab('mapa'); fitBox(it.bb, 0.6); setTimeout(req, 120); break;
+    }
     case 'baixa': baixa(k, +t.dataset.i); break;
     case 'desfazer': desfazer(k, +t.dataset.i); break;
     case 'share': { const tx = resumoTexto(); try { if (navigator.share) await navigator.share({ text: tx }); else { await navigator.clipboard.writeText(tx); toast('Resumo copiado.'); } } catch (_) { } break; }

@@ -1,5 +1,5 @@
 /* Mapa de talhões — offline. App: rede primeiro (pega atualização) com cache de reserva. Mapa: cache primeiro. */
-const VERSION = 'mapa-colheita-v1.1.1';
+const VERSION = 'mapa-colheita-v1.1.2';
 const TILES = 'mapa-colheita-tiles';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 const TILE_HOSTS = ['server.arcgisonline.com', 'tile.openstreetmap.org'];
