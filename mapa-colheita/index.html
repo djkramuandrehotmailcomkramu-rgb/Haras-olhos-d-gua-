@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mapa de Colheita</title>
+<meta name="description" content="Mapa dos talhões da fazenda: cultivar, hectares e baixa da colheita.">
+<meta name="theme-color" content="#C2603E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Colheita">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{
+  --terra:#C2603E; --terra-d:#A44B2D; --terra-l:#F3D9CC;
+  --cream:#F6F0E4; --card:#FFFBF2; --line:#E3D6C0;
+  --brown:#3B2A20; --brown2:#6B5848;
+  --ok:#4E7D3A; --ok-l:#DCEBCF; --warn:#B7791F;
+  --tabh:66px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--cream);color:var(--brown);font-size:16px;overflow:hidden;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+#app{height:100dvh;display:flex;flex-direction:column}
+.top{background:var(--brown);color:var(--cream);padding:calc(8px + env(safe-area-inset-top)) 14px 8px;display:flex;align-items:center;gap:10px;flex:none}
+.top h1{font-size:18px;margin:0;line-height:1.15;flex:1;min-width:0}
+.top h1 small{display:block;font-weight:400;font-size:12.5px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn-top{background:var(--terra);color:#fff;border:0;border-radius:12px;min-height:44px;padding:0 14px;font-weight:700}
+main{flex:1;position:relative;min-height:0}
+.tab{position:absolute;inset:0;display:none;overflow:auto;-webkit-overflow-scrolling:touch}
+.tab.on{display:block}
+#tab-mapa{overflow:hidden}
+.page{padding:12px 14px 24px;max-width:760px;margin:0 auto}
+.tabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{border:0;background:none;height:var(--tabh);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;font-weight:600;color:var(--brown2)}
+.tabs button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tabs button.on{color:var(--terra);background:var(--terra-l)}
+/* mapa */
+.mapwrap{position:absolute;inset:0;background:#2b241d}
+#map{position:absolute;inset:0;touch-action:none;overflow:hidden;cursor:grab;user-select:none;-webkit-user-select:none}
+#tiles{position:absolute;inset:0}
+#tiles img{position:absolute;left:0;top:0;width:256px;height:256px;transform-origin:0 0;pointer-events:none;-webkit-user-drag:none}
+#svg{position:absolute;inset:0;width:100%;height:100%}
+#svg text{font-weight:700;paint-order:stroke;stroke:rgba(20,12,6,.85);stroke-width:3.2px;fill:#fff;text-anchor:middle;pointer-events:none}
+.ov{position:absolute;z-index:5;pointer-events:none}
+.ov>*{pointer-events:auto}
+.ov-top{left:8px;right:8px;top:8px}
+.ov-bottom{left:0;right:0;bottom:0;padding:0 8px 8px}
+.ov-ctrl{right:8px;bottom:112px;display:flex;flex-direction:column;gap:8px}
+.ov-ctrl button{width:50px;height:50px;border-radius:14px;border:0;background:var(--card);box-shadow:0 2px 8px rgba(0,0,0,.35);font-size:26px;font-weight:700;line-height:1;color:var(--brown)}
+.ov-ctrl button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.filters{display:flex;gap:8px}
+.filters select,.filters button{min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:0 12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.filters select{flex:1;min-width:0}
+.filters button.on{background:var(--terra);border-color:var(--terra);color:#fff}
+.legend{background:rgba(255,251,242,.96);border-radius:16px;padding:8px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.legend .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.chip{flex:none;display:flex;align-items:center;gap:7px;border:2px solid var(--line);background:#fff;border-radius:999px;min-height:40px;padding:0 12px;font-weight:700;font-size:14px;white-space:nowrap}
+.chip.on{border-color:var(--terra);background:var(--terra-l)}
+.dot{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid rgba(0,0,0,.25)}
+.legend .hint{font-size:12px;color:var(--brown2);margin-top:2px}
+.empty{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(246,240,228,.97)}
+.empty .box{max-width:420px;text-align:center}
+.empty h2{margin:0 0 8px}
+/* botões / cartões */
+.big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border-radius:16px;border:0;background:var(--terra);color:#fff;font-weight:800;font-size:17px;padding:0 16px;margin:8px 0}
+.big.alt{background:var(--card);color:var(--brown);border:2px solid var(--line)}
+.big.danger{background:#fff;color:#A32;border:2px solid #E4B5AA}
+.big:active{filter:brightness(.92)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:10px 0}
+.card h3{margin:0 0 6px;font-size:17px}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;min-height:68px;padding:10px 12px;margin:8px 0}
+.row .main{flex:1;min-width:0}
+.row b{display:block;font-size:17px}
+.row small{color:var(--brown2);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{display:flex;flex-wrap:wrap;width:26px;gap:2px;flex:none}
+.dots i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}
+.badge{flex:none;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:800;background:var(--terra-l);color:var(--terra-d);text-align:center}
+.badge.ok{background:var(--ok-l);color:var(--ok)}
+.badge.mid{background:#FBE9B7;color:#8a5a00}
+.search{width:100%;min-height:50px;border-radius:14px;border:2px solid var(--line);background:#fff;padding:0 14px;margin:6px 0}
+.bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--ok)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kv div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.kv span{display:block;font-size:13px;color:var(--brown2)}
+.kv b{font-size:24px}
+.ring{width:170px;height:170px;border-radius:50%;margin:10px auto;display:flex;align-items:center;justify-content:center}
+.ring div{width:124px;height:124px;border-radius:50%;background:var(--cream);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font-size:34px}
+.swatch{width:40px;height:40px;border-radius:12px;border:2px solid rgba(0,0,0,.2);padding:0;overflow:hidden;flex:none;position:relative}
+.swatch input{position:absolute;inset:-8px;width:60px;height:60px;opacity:0;cursor:pointer}
+.warn{background:#FFF1D6;border:1px solid #F0D49A;color:#6b4a00;border-radius:14px;padding:10px 12px;margin:10px 0;font-size:14px}
+.okmsg{background:var(--ok-l);border:1px solid #BCD6A6;color:#2f5a1f;border-radius:14px;padding:10px 12px;margin:10px 0;font-size:14px}
+.muted{color:var(--brown2);font-size:14px}
+h2.sec{font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--brown2);margin:18px 0 4px}
+/* folha (cartão do talhão) */
+.sheet{position:fixed;inset:0;z-index:50;display:none;background:rgba(40,24,12,.45);align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet .panel{background:var(--cream);width:100%;max-width:640px;max-height:88dvh;overflow:auto;border-radius:22px 22px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.35)}
+.sheet .hd{display:flex;align-items:flex-start;gap:10px}
+.sheet .hd h2{margin:0;flex:1;font-size:22px}
+.x{width:48px;height:48px;border-radius:14px;border:0;background:var(--card);font-size:24px;font-weight:700;flex:none}
+.part{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}
+.part .l1{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px}
+.part .l1 .ha{margin-left:auto}
+.part input.sc{width:100%;min-height:58px;border-radius:14px;border:2px solid var(--line);background:#fff;font-size:26px;font-weight:800;padding:0 14px;margin-top:8px;text-align:right}
+.part input.sc:focus{outline:none;border-color:var(--terra)}
+.part .calc{font-size:18px;font-weight:800;color:var(--ok);min-height:26px;margin:6px 2px}
+.lbl{font-size:14px;color:var(--brown2);margin-top:8px}
+select.pick{width:100%;min-height:48px;border-radius:12px;border:2px solid var(--line);background:#fff;padding:0 10px}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + 14px + env(safe-area-inset-bottom));z-index:80;display:none;justify-content:center;pointer-events:none}
+#toast.on{display:flex}
+#toast div{pointer-events:auto;background:var(--brown);color:#fff;border-radius:14px;padding:12px 16px;max-width:520px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+#toast button{background:var(--terra);color:#fff;border:0;border-radius:10px;min-height:38px;padding:0 12px;font-weight:700}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <h1>Mapa de Colheita<small id="sub">Importe o mapa e a planilha</small></h1>
+    <button class="btn-top" data-act="dados">⚙ Dados</button>
+  </header>
+  <main>
+    <section id="tab-mapa" class="tab on">
+      <div class="mapwrap">
+        <div id="map"><div id="tiles"></div><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <div class="ov ov-top" id="mapFilters"></div>
+        <div class="ov ov-ctrl">
+          <button data-act="zin" aria-label="Aproximar">+</button>
+          <button data-act="zout" aria-label="Afastar">−</button>
+          <button data-act="fit" aria-label="Ver tudo"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+          <button data-act="loc" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+          <button data-act="base" aria-label="Trocar fundo"><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
+        </div>
+        <div class="ov ov-bottom" id="legend"></div>
+        <div class="empty" id="empty" hidden></div>
+      </div>
+    </section>
+    <section id="tab-talhoes" class="tab"><div class="page" id="talhoes"></div></section>
+    <section id="tab-cultivares" class="tab"><div class="page" id="cultivares"></div></section>
+    <section id="tab-resumo" class="tab"><div class="page" id="resumo"></div></section>
+  </main>
+  <nav class="tabs">
+    <button data-tab="mapa" class="on"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button>
+    <button data-tab="talhoes"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>Talhões</button>
+    <button data-tab="cultivares"><svg viewBox="0 0 24 24"><path d="M12 21V9"/><path d="M12 13c-4 0-6-2-6-6 4 0 6 2 6 6Z"/><path d="M12 11c0-4 2-6 6-6 0 4-2 6-6 6Z"/></svg>Cultivares</button>
+    <button data-tab="resumo"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Resumo</button>
+  </nav>
+</div>
+<div id="sheet" class="sheet"><div class="panel" id="panel"></div></div>
+<div id="toast"><div><span id="toastMsg"></span><button id="toastBtn" hidden></button></div></div>
+<input type="file" id="fKml" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,text/xml,application/xml" multiple hidden>
+<input type="file" id="fPlan" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+<input type="file" id="fBackup" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+/* =========================================================
+   Mapa de Colheita — app único (HTML/CSS/JS), sem servidor.
+   ========================================================= */
+const VERSION = '1.0.0';
+const PALETTE = ['#F2C14E','#3FA7D6','#E4572E','#7BC043','#A855C7','#2EC4B6','#FF8FAB','#8D6E63','#1F5FBF','#FF9F1C','#9ACD32','#C2185B','#00897B','#6D4C41','#B39DDB','#D4E157','#546E7A','#EF6C00'];
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (min, max) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: max });
+const F2 = nf(2, 2), F1 = nf(1, 1), F0 = nf(0, 0), FS = nf(0, 1);
+const fHa = n => F2.format(n || 0) + ' ha';
+const fSc = n => FS.format(n || 0) + ' sc';
+
+/* ---------- normalização de nomes ---------- */
+const norm0 = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const STOP = new Set(['area', 'da', 'do', 'dos', 'das', 'de', 'e']);
+const toks = s => norm0(s).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(t => t.replace(/^0+(\d)/, '$1')).filter(t => !STOP.has(t));
+const nameKey = s => toks(s).join(' ');
+const cultKey = s => { const k = norm0(s).replace(/[^a-z0-9]+/g, ' ').trim(); return k || '_sem'; };
+
+/* ---------- estado ---------- */
+let S = freshState();
+function freshState() {
+  return { v: 2, fazenda: '', geo: {}, plan: {}, alias: {}, lanc: {}, cores: {}, ui: { cult: '', falta: false, base: 'sat' } };
+}
+let D = { items: [], cults: [], stats: null };
+let currentTab = 'mapa';
+let sel = null;
+
+/* ---------- armazenamento (IndexedDB com reserva em localStorage) ---------- */
+const Store = {
+  db: null,
+  open() {
+    return new Promise(res => {
+      try {
+        const r = indexedDB.open('mapa-colheita', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => { Store.db = r.result; res(); };
+        r.onerror = () => res();
+      } catch (_) { res(); }
+    });
+  },
+  get(k) {
+    return new Promise(res => {
+      if (!Store.db) { try { res(JSON.parse(localStorage.getItem('mc_' + k))); } catch (_) { res(null); } return; }
+      try { const q = Store.db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); } catch (_) { res(null); }
+    });
+  },
+  set(k, v) {
+    return new Promise(res => {
+      if (!Store.db) { try { localStorage.setItem('mc_' + k, JSON.stringify(v)); } catch (_) { } res(); return; }
+      try { const t = Store.db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => res(); } catch (_) { res(); }
+    });
+  }
+};
+let saveT = 0;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => Store.set('estado', S), 250); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(saveT); Store.set('estado', S); } });
+
+/* =========================================================
+   LEITURA DE ARQUIVOS
+   ========================================================= */
+/* ----- KML / KMZ ----- */
+function ringAreaM2(ring) {
+  const lat0 = ring.reduce((a, p) => a + p[1], 0) / ring.length, R = 6371008.8, k = Math.cos(lat0 * Math.PI / 180);
+  const xy = ring.map(p => [p[0] * Math.PI / 180 * R * k, p[1] * Math.PI / 180 * R]);
+  let a = 0;
+  for (let i = 0; i < xy.length; i++) { const j = (i + 1) % xy.length; a += xy[i][0] * xy[j][1] - xy[j][0] * xy[i][1]; }
+  return Math.abs(a) / 2;
+}
+const polyHa = rings => (ringAreaM2(rings[0]) - rings.slice(1).reduce((a, r) => a + ringAreaM2(r), 0)) / 1e4;
+function parseCoords(t) {
+  const pts = [];
+  for (const s of (t || '').trim().split(/\s+/)) {
+    const p = s.split(',').map(Number);
+    if (p.length >= 2 && isFinite(p[0]) && isFinite(p[1])) pts.push([Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6]);
+  }
+  if (pts.length > 1 && pts[0][0] === pts.at(-1)[0] && pts[0][1] === pts.at(-1)[1]) pts.pop();
+  return pts;
+}
+function parseKml(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('Arquivo KML inválido.');
+  const out = [];
+  const pms = doc.getElementsByTagName('Placemark');
+  for (let i = 0; i < pms.length; i++) {
+    const pm = pms[i], sd = {};
+    for (const el of pm.getElementsByTagName('SimpleData')) sd[norm0(el.getAttribute('name'))] = (el.textContent || '').trim();
+    for (const el of pm.getElementsByTagName('Data')) { const v = el.getElementsByTagName('value')[0]; sd[norm0(el.getAttribute('name'))] = v ? v.textContent.trim() : ''; }
+    const nameEl = [...pm.children].find(c => c.localName === 'name');
+    let nome = sd.talhao || sd.nome || sd.name || (nameEl ? nameEl.textContent.trim() : '');
+    if (nome && sd.quadra) nome += ' ' + sd.quadra;
+    const polys = [];
+    for (const pg of pm.getElementsByTagName('Polygon')) {
+      const ob = pg.getElementsByTagName('outerBoundaryIs')[0];
+      if (!ob) continue;
+      const outer = parseCoords(ob.getElementsByTagName('coordinates')[0]?.textContent);
+      if (outer.length < 3) continue;
+      const rings = [outer];
+      for (const ib of pg.getElementsByTagName('innerBoundaryIs')) { const r = parseCoords(ib.getElementsByTagName('coordinates')[0]?.textContent); if (r.length >= 3) rings.push(r); }
+      polys.push(rings);
+    }
+    if (!polys.length) continue;
+    out.push({ nome: nome || 'Sem nome ' + (out.length + 1), fazenda: sd.fazenda || '', polys });
+  }
+  return out;
+}
+const polyHash = rings => rings[0].length + ':' + rings[0].slice(0, 4).map(p => p.join(',')).join(';');
+
+/* ----- ZIP (xlsx / kmz) ----- */
+async function unzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let e = u8.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Arquivo compactado inválido.');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+  for (let i = 0; i < n; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    files[new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl))] = { method, cs, off };
+    p += 46 + nl + el + cl;
+  }
+  return {
+    names: Object.keys(files),
+    async text(name) {
+      const f = files[name]; if (!f) return null;
+      const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+      const data = u8.subarray(start, start + f.cs);
+      if (f.method === 0) return new TextDecoder().decode(data);
+      if (typeof DecompressionStream === 'undefined') throw new Error('Este aparelho não abre .xlsx/.kmz. Salve a planilha como CSV.');
+      const st = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new TextDecoder().decode(await new Response(st).arrayBuffer());
+    }
+  };
+}
+/* ----- XLSX ----- */
+const colIdx = r => { let n = 0; for (const ch of r.replace(/[^A-Z]/gi, '').toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+async function readXlsx(buf) {
+  const z = await unzip(buf);
+  const xml = async n => { const t = await z.text(n); return t ? new DOMParser().parseFromString(t, 'application/xml') : null; };
+  const shared = [];
+  const ss = await xml('xl/sharedStrings.xml');
+  if (ss) for (const si of ss.getElementsByTagName('si')) shared.push([...si.getElementsByTagName('t')].map(t => t.textContent).join(''));
+  const wb = await xml('xl/workbook.xml'), rels = await xml('xl/_rels/workbook.xml.rels');
+  const relMap = {};
+  if (rels) for (const r of rels.getElementsByTagName('Relationship')) relMap[r.getAttribute('Id')] = r.getAttribute('Target');
+  const sheets = [];
+  if (wb) for (const s of wb.getElementsByTagName('sheet')) {
+    const rid = s.getAttribute('r:id') || s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    let path = relMap[rid] || ''; path = path.replace(/^\/?(xl\/)?/, 'xl/');
+    sheets.push({ name: s.getAttribute('name'), path });
+  }
+  if (!sheets.length) z.names.filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort().forEach(n => sheets.push({ name: n, path: n }));
+  const out = [];
+  for (const sh of sheets) {
+    const d = await xml(sh.path); if (!d) continue;
+    const rows = [];
+    for (const row of d.getElementsByTagName('row')) {
+      const arr = [];
+      for (const c of row.getElementsByTagName('c')) {
+        const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
+        let val = null;
+        if (t === 'inlineStr') val = [...c.getElementsByTagName('t')].map(x => x.textContent).join('');
+        else if (v) val = t === 's' ? shared[+v.textContent] : (t === 'str' || t === 'e') ? v.textContent : (t === 'b' ? v.textContent === '1' : Number(v.textContent));
+        arr[colIdx(c.getAttribute('r') || 'A1')] = val;
+      }
+      rows[(+row.getAttribute('r') || rows.length + 1) - 1] = arr;
+    }
+    out.push({ name: sh.name, rows: [...rows].map(r => r || []) });
+  }
+  return out;
+}
+/* ----- CSV ----- */
+function readCsv(buf) {
+  let t = new TextDecoder('utf-8').decode(buf);
+  if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf);
+  t = t.replace(/^﻿/, '');
+  const first = t.split(/\r?\n/).find(l => l.trim()) || '';
+  const delim = [';', '\t', ','].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(cur); cur = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += ch;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return [{ name: 'csv', rows }];
+}
+/* ----- números e datas ----- */
+function parseNum(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  let s = String(v ?? '').trim().replace(/\s|ha$/gi, '');
+  if (!s) return null;
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  else if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = Number(s); return isFinite(n) ? n : null;
+}
+function cellText(v, hint) {
+  if (v == null) return '';
+  if (typeof v === 'number' && hint === 'data' && v > 30000 && v < 80000) {
+    const d = new Date(Math.round((v - 25569) * 86400000));
+    return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0');
+  }
+  return String(v).trim();
+}
+/* ----- planilha de plantio: uma linha por talhão × cultivar ----- */
+function parsePlan(rows) {
+  let hdr = -1, col = {};
+  for (let i = 0; i < Math.min(rows.length, 20); i++) {
+    const c = {};
+    (rows[i] || []).forEach((v, j) => {
+      const t = norm0(v).replace(/[^a-z0-9]+/g, ' ').trim(); if (!t) return;
+      if (c.nome == null && /^(talhao|nome|gleba|lote|campo|parcela|identificacao)/.test(t)) c.nome = j;
+      else if (c.cult == null && /(cultivar|variedade|material|hibrido|semente)/.test(t)) c.cult = j;
+      else if (c.ha == null && /(^| )(ha|hectares?)( |$)|^area( |$)/.test(t)) c.ha = j;
+      else if (c.pl == null && /(plantio|periodo|data)/.test(t)) c.pl = j;
+    });
+    if (c.nome != null && (c.ha != null || c.cult != null)) { hdr = i; col = c; break; }
+  }
+  if (hdr < 0) {
+    const r = rows.find(r => (r || []).filter(x => x !== null && x !== '').length >= 2) || [];
+    const texts = [], nums = [];
+    r.forEach((v, j) => { if (v == null || v === '') return; (parseNum(v) != null && !/[a-z]/i.test(String(v)) ? nums : texts).push(j); });
+    col = { nome: texts[0], cult: texts[1], ha: nums[0] };
+    hdr = rows.indexOf(r) - 1;
+  }
+  if (col.nome == null) return { rows: [], semCol: true };
+  const out = []; let last = '', skipped = 0;
+  for (let i = hdr + 1; i < rows.length; i++) {
+    const r = rows[i] || [];
+    let nome = cellText(r[col.nome]);
+    let cult = col.cult != null ? cellText(r[col.cult]) : '';
+    const ha = col.ha != null ? parseNum(r[col.ha]) : null;
+    if (!nome && (cult || ha != null)) nome = last;
+    if (!nome) continue;
+    if (/^total/i.test(nome)) continue;
+    last = nome;
+    if (col.cult == null) { const m = nome.match(/^(.*?)\s+[-–—]\s+(.+)$/); if (m) { nome = m[1]; cult = m[2]; } }
+    if (ha == null && !cult) { skipped++; continue; }
+    out.push({ nome, cultivar: cult, ha: ha ?? 0, pl: col.pl != null ? cellText(r[col.pl], 'data') : '' });
+  }
+  return { rows: out, skipped };
+}
+
+/* =========================================================
+   MODELO DERIVADO
+   ========================================================= */
+const mx = lng => (lng + 180) / 360;
+const my = lat => { const s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+const tokMatch = (a, b) => a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a)));
+
+function linkGeo() {
+  const planKeys = Object.keys(S.plan);
+  const link = {}, auto = [];
+  const ptoks = Object.fromEntries(planKeys.map(k => [k, k.split(' ').filter(Boolean)]));
+  for (const [gk, g] of Object.entries(S.geo)) {
+    if (gk in S.alias) { link[gk] = S.alias[gk] && S.plan[S.alias[gk]] ? S.alias[gk] : null; continue; }
+    if (!planKeys.length) { link[gk] = null; continue; }
+    if (S.plan[gk]) { link[gk] = gk; continue; }
+    const gt = gk.split(' ').filter(Boolean);
+    const A = planKeys.filter(pk => gt.every(t => ptoks[pk].some(p => tokMatch(t, p))) && ptoks[pk].filter(p => p.length > 2).every(p => gt.some(t => tokMatch(t, p))));
+    let hit = A.length === 1 ? A[0] : null;
+    if (!hit && !A.length) { const B = planKeys.filter(pk => gt.every(t => ptoks[pk].includes(t))); if (B.length === 1) hit = B[0]; }
+    link[gk] = hit;
+    if (hit) auto.push([g.nome, S.plan[hit].nome]);
+  }
+  return { link, auto };
+}
+
+function derive() {
+  const { link, auto } = linkGeo();
+  const hasPlan = Object.keys(S.plan).length > 0;
+  const items = new Map();
+  for (const [pk, p] of Object.entries(S.plan)) items.set(pk, { key: pk, nome: p.nome, parts: p.parts.map(x => ({ ...x })), polys: [], haKml: 0, semContorno: true, semPlanilha: false });
+  const semPlanilha = [];
+  for (const [gk, g] of Object.entries(S.geo)) {
+    let k = link[gk], it = k ? items.get(k) : null;
+    if (!it) {
+      k = 'g:' + gk;
+      it = { key: k, nome: g.nome, parts: [{ c: '', ha: 0 }], polys: [], haKml: 0, semContorno: false, semPlanilha: hasPlan, kmlOnly: true };
+      items.set(k, it);
+      if (hasPlan) semPlanilha.push(g.nome);
+    }
+    it.semContorno = false;
+    it.polys.push(...g.polys.map(rings => ({ rings })));
+    it.haKml += g.ha;
+    if (it.kmlOnly) it.parts[0].ha = it.haKml;
+  }
+  const arr = [...items.values()];
+  const semContorno = Object.keys(S.geo).length ? arr.filter(i => i.semContorno).map(i => i.nome) : [];
+  const cmap = new Map();
+  for (const it of arr) {
+    it.ha = 0; it.haCol = 0; it.sacas = 0; it.nCol = 0;
+    for (const pt of it.parts) {
+      pt.ck = cultKey(pt.c); pt.lk = it.key + '|' + pt.ck;
+      const l = S.lanc[pt.lk]; pt.colhido = !!l; pt.sacasLanc = l ? l.sacas : null; pt.data = l ? l.data : '';
+      pt.scha = l && pt.ha > 0 ? l.sacas / pt.ha : null;
+      it.ha += pt.ha;
+      if (l) { it.haCol += pt.ha; it.sacas += l.sacas; it.nCol++; }
+      if (!S.cores[pt.ck]) S.cores[pt.ck] = pt.ck === '_sem' ? '#9E9E9E' : PALETTE[Object.keys(S.cores).filter(x => x !== '_sem').length % PALETTE.length];
+      let c = cmap.get(pt.ck);
+      if (!c) { c = { ck: pt.ck, nome: pt.c || 'Sem cultivar', ha: 0, haCol: 0, sacas: 0, n: 0, nCol: 0 }; cmap.set(pt.ck, c); }
+      c.ha += pt.ha; c.n++; if (l) { c.haCol += pt.ha; c.sacas += l.sacas; c.nCol++; }
+    }
+    it.status = it.nCol === 0 ? 'plantado' : it.nCol === it.parts.length ? 'colhido' : 'parcial';
+    it.scha = it.haCol > 0 && it.nCol ? it.sacas / it.haCol : null;
+    const main = [...it.parts].sort((a, b) => b.ha - a.ha)[0];
+    it.mainCk = main.ck;
+    // geometria normalizada
+    let bb = [Infinity, Infinity, -Infinity, -Infinity], big = null, bigA = -1;
+    for (const pl of it.polys) {
+      pl.n = pl.rings.map(r => r.map(p => [mx(p[0]), my(p[1])]));
+      const b = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const p of pl.n[0]) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }
+      pl.bb = b;
+      bb = [Math.min(bb[0], b[0]), Math.min(bb[1], b[1]), Math.max(bb[2], b[2]), Math.max(bb[3], b[3])];
+      const a = (b[2] - b[0]) * (b[3] - b[1]); if (a > bigA) { bigA = a; big = pl; }
+    }
+    it.bb = it.polys.length ? bb : null;
+    it.cen = big ? centroid(big.n[0]) : null;
+  }
+  arr.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+  const cults = [...cmap.values()].sort((a, b) => b.ha - a.ha);
+  for (const c of cults) { c.media = c.haCol > 0 ? c.sacas / c.haCol : null; c.cor = S.cores[c.ck]; }
+  const st = { n: arr.length, nCol: arr.filter(i => i.status === 'colhido').length, ha: 0, haCol: 0, sacas: 0 };
+  for (const i of arr) { st.ha += i.ha; st.haCol += i.haCol; st.sacas += i.sacas; }
+  st.media = st.haCol > 0 ? st.sacas / st.haCol : null;
+  st.pct = st.ha > 0 ? st.haCol / st.ha * 100 : 0;
+  const haPlan = Object.values(S.plan).reduce((a, p) => a + p.parts.reduce((b, x) => b + x.ha, 0), 0);
+  const haKmlTot = Object.values(S.geo).reduce((a, g) => a + g.ha, 0);
+  D = { items: arr, cults, stats: st, auto, semPlanilha, semContorno, haPlan, haKmlTot, haExtra: arr.filter(i => i.kmlOnly).reduce((a, i) => a + i.ha, 0), byKey: new Map(arr.map(i => [i.key, i])), link };
+}
+function centroid(r) {
+  let a = 0, cx = 0, cy = 0;
+  for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length], f = p[0] * q[1] - q[0] * p[1]; a += f; cx += (p[0] + q[0]) * f; cy += (p[1] + q[1]) * f; }
+  if (Math.abs(a) < 1e-18) return r[0];
+  return [cx / (3 * a), cy / (3 * a)];
+}
+function visible() {
+  return D.items.filter(i => (!S.ui.cult || i.parts.some(p => p.ck === S.ui.cult)) && (!S.ui.falta || i.status !== 'colhido'));
+}
+const cor = ck => S.cores[ck] || '#999';
+
+/* =========================================================
+   MAPA (projeção Mercator própria: pinça, arrastar, roda)
+   ========================================================= */
+const M = { z: 4, cx: mx(-50), cy: my(-15), W: 0, H: 0 };
+const mapEl = $('#map'), tilesEl = $('#tiles'), svg = $('#svg');
+const tileCache = new Map();
+let raf = 0, myPos = null;
+const TILE_URL = {
+  sat: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+  rua: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
+};
+function sizeMap() { const r = mapEl.getBoundingClientRect(); M.W = r.width; M.H = r.height; }
+function req() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }
+function zoomAt(px, py, dz) {
+  const z0 = M.z, s0 = 256 * 2 ** z0;
+  const nx = M.cx + (px - M.W / 2) / s0, ny = M.cy + (py - M.H / 2) / s0;
+  M.z = Math.max(2, Math.min(21, z0 + dz));
+  const s1 = 256 * 2 ** M.z;
+  M.cx = nx - (px - M.W / 2) / s1; M.cy = ny - (py - M.H / 2) / s1;
+}
+function fitBox(bb, pad = 0.82) {
+  sizeMap(); if (!bb || !M.W) return;
+  const bw = Math.max(bb[2] - bb[0], 1e-7), bh = Math.max(bb[3] - bb[1], 1e-7);
+  M.z = Math.max(2, Math.min(19, Math.log2(Math.min(M.W / bw, M.H / bh) * pad / 256)));
+  M.cx = (bb[0] + bb[2]) / 2; M.cy = (bb[1] + bb[3]) / 2; req();
+}
+function fitAll() {
+  const list = visible().filter(i => i.bb);
+  if (!list.length) return;
+  fitBox([Math.min(...list.map(i => i.bb[0])), Math.min(...list.map(i => i.bb[1])), Math.max(...list.map(i => i.bb[2])), Math.max(...list.map(i => i.bb[3]))]);
+}
+function drawTiles() {
+  const base = S.ui.base === 'rua' ? 'rua' : 'sat';
+  const zt = Math.max(1, Math.min(19, Math.round(M.z))), n = 2 ** zt, S0 = 256 * 2 ** M.z, k = S0 / (256 * n), ts = 256 * k;
+  const x0 = Math.floor((M.cx - M.W / 2 / S0) * n), x1 = Math.floor((M.cx + M.W / 2 / S0) * n);
+  const y0 = Math.max(0, Math.floor((M.cy - M.H / 2 / S0) * n)), y1 = Math.min(n - 1, Math.floor((M.cy + M.H / 2 / S0) * n));
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 90) return;
+  const seen = new Set();
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const xw = ((x % n) + n) % n, key = `${base}/${zt}/${xw}/${y}/${x}`;
+    seen.add(key);
+    let img = tileCache.get(key);
+    if (!img) {
+      img = new Image(); img.alt = ''; img.draggable = false; img.dataset.zt = zt; img.dataset.base = base;
+      img.style.zIndex = zt; img.onerror = () => { img.style.visibility = 'hidden'; };
+      img.onload = () => { img.dataset.ok = 1; prune(); };
+      img.src = TILE_URL[base](zt, xw, y);
+      tilesEl.appendChild(img); tileCache.set(key, img);
+    }
+    img.style.transform = `translate(${(x / n - M.cx) * S0 + M.W / 2}px,${(y / n - M.cy) * S0 + M.H / 2}px) scale(${k})`;
+  }
+  tileCache.forEach((img, key) => { if (!seen.has(key) && (+img.dataset.zt === zt && img.dataset.base === base)) { img.remove(); tileCache.delete(key); } });
+  tilesEl.dataset.cur = zt + base;
+  if (tileCache.size > 260) prune(true);
+}
+function prune(force) {
+  const cur = tilesEl.dataset.cur;
+  let pend = 0;
+  tileCache.forEach(img => { if (img.dataset.zt + img.dataset.base === cur && !img.dataset.ok && img.style.visibility !== 'hidden') pend++; });
+  if (pend && !force) return;
+  tileCache.forEach((img, key) => { if (img.dataset.zt + img.dataset.base !== cur) { img.remove(); tileCache.delete(key); } });
+}
+function draw() {
+  if (currentTab !== 'mapa') return;
+  sizeMap(); if (!M.W) return;
+  drawTiles();
+  const S0 = 256 * 2 ** M.z, W = M.W, H = M.H;
+  const sx = nx => (nx - M.cx) * S0 + W / 2, sy = ny => (ny - M.cy) * S0 + H / 2;
+  let defs = '', body = '', labels = '';
+  for (const it of visible()) {
+    if (!it.bb) continue;
+    const bx0 = sx(it.bb[0]), bx1 = sx(it.bb[2]), by0 = sy(it.bb[1]), by1 = sy(it.bb[3]);
+    if (bx1 < -20 || bx0 > W + 20 || by1 < -20 || by0 > H + 20) continue;
+    let fill;
+    const parts = S.ui.cult ? it.parts.filter(p => p.ck === S.ui.cult) : it.parts;
+    if (parts.length > 1) {
+      const tot = parts.reduce((a, p) => a + p.ha, 0) || 1; let acc = 0, st = '';
+      parts.forEach(p => { const a = acc / tot, b = (acc + p.ha) / tot; st += `<stop offset="${a}" stop-color="${cor(p.ck)}"/><stop offset="${b}" stop-color="${cor(p.ck)}"/>`; acc += p.ha; });
+      const id = 'g' + defs.length;
+      defs += `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0.55">${st}</linearGradient>`;
+      fill = `url(#${id})`;
+    } else fill = cor(parts[0].ck);
+    const full = it.status === 'colhido', op = full ? 0.9 : it.status === 'parcial' ? 0.65 : 0.42;
+    let d = '';
+    for (const pl of it.polys) for (const r of pl.n) {
+      d += 'M' + r.map(p => (sx(p[0]) | 0) + ',' + (sy(p[1]) | 0)).join('L') + 'Z';
+    }
+    const isSel = sel === it.key;
+    body += `<path d="${d}" fill="${fill}" fill-opacity="${op}" fill-rule="evenodd" stroke="${isSel ? '#fff' : '#1b120b'}" stroke-width="${isSel ? 4 : 1.6}" stroke-linejoin="round"/>`;
+    if (isSel) body += `<path d="${d}" fill="none" stroke="#C2603E" stroke-width="1.5"/>`;
+    const w = bx1 - bx0;
+    if (it.cen && (w > 46 || M.z >= 15.5)) {
+      const mark = full ? '✓ ' : it.status === 'parcial' ? '◐ ' : '';
+      labels += `<text x="${sx(it.cen[0]).toFixed(1)}" y="${sy(it.cen[1]).toFixed(1)}" font-size="${w > 150 ? 15 : 12.5}">${esc(mark + it.nome)}</text>`;
+    }
+  }
+  let extra = '';
+  if (myPos) { const x = sx(myPos[0]), y = sy(myPos[1]); extra = `<circle cx="${x}" cy="${y}" r="16" fill="#2979FF" fill-opacity=".25"/><circle cx="${x}" cy="${y}" r="7" fill="#2979FF" stroke="#fff" stroke-width="3"/>`; }
+  svg.innerHTML = `<defs>${defs}</defs>${body}${labels}${extra}`;
+}
+/* gestos */
+const ptrs = new Map(); let gest = null;
+mapEl.addEventListener('pointerdown', e => {
+  mapEl.setPointerCapture(e.pointerId);
+  const r = mapEl.getBoundingClientRect();
+  ptrs.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
+  gest = { moved: ptrs.size > 1, t: Date.now(), sx: e.clientX, sy: e.clientY, prevD: 0, prevM: null };
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gest.prevD = Math.hypot(a.x - b.x, a.y - b.y); gest.prevM = [(a.x + b.x) / 2, (a.y + b.y) / 2]; }
+});
+mapEl.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const r = mapEl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const S0 = 256 * 2 ** M.z;
+  if (ptrs.size === 1) {
+    if (!gest.moved && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 8) gest.moved = true;
+    if (gest.moved) { M.cx -= (x - p.x) / S0; M.cy -= (y - p.y) / S0; }
+    p.x = x; p.y = y;
+  } else if (ptrs.size === 2) {
+    p.x = x; p.y = y; gest.moved = true;
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+    if (gest.prevM) { M.cx -= (m[0] - gest.prevM[0]) / S0; M.cy -= (m[1] - gest.prevM[1]) / S0; }
+    if (gest.prevD > 0 && d > 0) zoomAt(m[0], m[1], Math.log2(d / gest.prevD));
+    gest.prevD = d; gest.prevM = m;
+  }
+  req();
+});
+function endPtr(e) {
+  const had = ptrs.delete(e.pointerId);
+  if (!had || !gest) return;
+  if (e.type === 'pointerup' && !gest.moved && ptrs.size === 0 && Date.now() - gest.t < 600) {
+    const r = mapEl.getBoundingClientRect(); tapMap(e.clientX - r.left, e.clientY - r.top);
+  }
+  if (ptrs.size === 1) { const [p] = [...ptrs.values()]; gest.prevM = null; gest.prevD = 0; gest.moved = true; gest.sx = p.x; gest.sy = p.y; }
+  if (ptrs.size === 0) gest = null;
+}
+mapEl.addEventListener('pointerup', endPtr); mapEl.addEventListener('pointercancel', endPtr);
+mapEl.addEventListener('wheel', e => { e.preventDefault(); const r = mapEl.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, -e.deltaY * 0.002); req(); }, { passive: false });
+function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; } return c; }
+function tapMap(px, py) {
+  const S0 = 256 * 2 ** M.z, x = M.cx + (px - M.W / 2) / S0, y = M.cy + (py - M.H / 2) / S0;
+  const list = visible().filter(i => i.bb).reverse();
+  for (const it of list) for (const pl of it.polys) {
+    if (x < pl.bb[0] || x > pl.bb[2] || y < pl.bb[1] || y > pl.bb[3]) continue;
+    if (inRing(x, y, pl.n[0]) && !pl.n.slice(1).some(h => inRing(x, y, h))) { openTalhao(it.key); return; }
+  }
+  if (sel) { sel = null; req(); }
+}
+function locate() {
+  if (!navigator.geolocation) return toast('Este aparelho não tem GPS no navegador.');
+  navigator.geolocation.getCurrentPosition(p => {
+    myPos = [mx(p.coords.longitude), my(p.coords.latitude)];
+    M.cx = myPos[0]; M.cy = myPos[1]; if (M.z < 15) M.z = 15; req();
+  }, () => toast('Não consegui pegar sua posição. Ative a localização.'), { enableHighAccuracy: true, timeout: 12000 });
+}
+
+/* ---------- mapa offline: baixa os quadros do satélite da área ---------- */
+function tilePlan() {
+  const list = D.items.filter(i => i.bb); if (!list.length) return null;
+  let bb = [Math.min(...list.map(i => i.bb[0])), Math.min(...list.map(i => i.bb[1])), Math.max(...list.map(i => i.bb[2])), Math.max(...list.map(i => i.bb[3]))];
+  const mw = (bb[2] - bb[0]) * 0.12, mh = (bb[3] - bb[1]) * 0.12; bb = [bb[0] - mw, bb[1] - mh, bb[2] + mw, bb[3] + mh];
+  const byZ = [];
+  for (let z = 12; z <= 19; z++) {
+    const n = 2 ** z, xs = [Math.floor(bb[0] * n), Math.floor(bb[2] * n)], ys = [Math.floor(bb[1] * n), Math.floor(bb[3] * n)];
+    byZ.push({ z, xs, ys, c: (xs[1] - xs[0] + 1) * (ys[1] - ys[0] + 1) });
+  }
+  let tot = 0; const use = [];
+  for (const b of byZ) { if (tot + b.c > 3000) break; tot += b.c; use.push(b); }
+  return { use, tot };
+}
+async function baixarMapa(btn) {
+  const pl = tilePlan();
+  if (!pl) return toast('Importe os contornos primeiro.');
+  if (!('caches' in window)) return toast('Este navegador não guarda mapa offline.');
+  if (!confirm(`Baixar o mapa de satélite da fazenda para usar sem internet?\n\n${F0.format(pl.tot)} quadros (cerca de ${F0.format(pl.tot * 0.025)} MB). Use o Wi-Fi.`)) return;
+  const cache = await caches.open('mapa-colheita-tiles');
+  const urls = []; for (const b of pl.use) for (let x = b.xs[0]; x <= b.xs[1]; x++) for (let y = b.ys[0]; y <= b.ys[1]; y++) urls.push(TILE_URL.sat(b.z, x, y));
+  let done = 0, fail = 0, i = 0;
+  const upd = () => { if (btn) btn.textContent = `Baixando… ${F0.format(done + fail)} / ${F0.format(urls.length)}`; };
+  async function worker() {
+    while (i < urls.length) {
+      const u = urls[i++];
+      try { if (!(await cache.match(u))) { const r = await fetch(u, { mode: 'cors' }); if (!r.ok) throw 0; await cache.put(u, r); } done++; } catch (_) { fail++; }
+      if ((done + fail) % 10 === 0) upd();
+    }
+  }
+  upd();
+  await Promise.all(Array.from({ length: 6 }, worker));
+  if (btn) btn.textContent = '⬇ Baixar mapa para usar sem internet';
+  toast(fail ? `Mapa baixado: ${done} quadros, ${fail} falharam (sem internet?).` : `Mapa offline pronto (${done} quadros).`);
+}
+
+/* =========================================================
+   TELAS
+   ========================================================= */
+function filterBar() {
+  return `<div class="filters"><select data-chg="cult" aria-label="Cultivar"><option value="">Todas as cultivares</option>${D.cults.map(c => `<option value="${esc(c.ck)}" ${S.ui.cult === c.ck ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select><button data-act="falta" class="${S.ui.falta ? 'on' : ''}">${S.ui.falta ? '✔ ' : ''}Falta colher</button></div>`;
+}
+function renderMapa() {
+  $('#mapFilters').innerHTML = D.items.length ? filterBar() : '';
+  const em = $('#empty');
+  if (!D.items.length) {
+    em.hidden = false;
+    em.innerHTML = `<div class="box"><h2>Bem-vindo!</h2><p class="muted">Para começar, importe os <b>contornos dos talhões (KML)</b> e a <b>planilha</b> com talhão, cultivar e hectares.</p><button class="big" data-act="impKml">1. Importar contornos (KML)</button><button class="big" data-act="impPlan">2. Importar planilha (Excel/CSV)</button><button class="big alt" data-act="impBackup">Tenho um backup</button></div>`;
+  } else em.hidden = true;
+  const vis = visible();
+  const cs = D.cults.filter(c => !S.ui.cult || c.ck === S.ui.cult);
+  $('#legend').innerHTML = D.items.length ? `<div class="legend"><div class="chips">${D.cults.map(c => `<button class="chip ${S.ui.cult === c.ck ? 'on' : ''}" data-act="cult" data-k="${esc(c.ck)}"><span class="dot" style="background:${c.cor}"></span>${esc(c.nome)}</button>`).join('')}</div><div class="hint">Cor forte ✓ = colhido · cor clara = falta colher · ◐ = colhido em parte · listrado = mais de uma cultivar${vis.length !== D.items.length ? ` · mostrando ${vis.length} de ${D.items.length}` : ''}</div></div>` : '';
+  void cs;
+}
+function badge(it) {
+  if (it.status === 'colhido') return `<span class="badge ok">Colhido${it.scha != null ? ' · ' + F1.format(it.scha) + ' sc/ha' : ''}</span>`;
+  if (it.status === 'parcial') return `<span class="badge mid">${it.nCol}/${it.parts.length} colhido</span>`;
+  return `<span class="badge">Plantado</span>`;
+}
+function renderTalhoes() {
+  const q = norm0($('#q')?.value || '');
+  const v = visible().filter(i => !q || norm0(i.nome + ' ' + i.parts.map(p => p.c).join(' ')).includes(q));
+  const qv = $('#q')?.value || '';
+  let h = `<input id="q" class="search" type="search" placeholder="Buscar talhão ou cultivar" value="${esc(qv)}">${filterBar()}`;
+  if (D.semPlanilha.length || D.semContorno.length) h += `<div class="warn">⚠ ${D.semPlanilha.length ? `<b>${D.semPlanilha.length}</b> contorno(s) sem linha na planilha. ` : ''}${D.semContorno.length ? `<b>${D.semContorno.length}</b> talhão(ões) da planilha sem contorno no mapa. ` : ''}<button class="big alt" style="min-height:44px;margin:8px 0 0" data-act="vinc">Ver e vincular nomes</button></div>`;
+  h += `<p class="muted">${v.length} talhão(ões) · ${fHa(v.reduce((a, i) => a + i.ha, 0))}</p>`;
+  h += v.map(it => `<button class="row" data-act="open" data-k="${esc(it.key)}"><span class="dots">${it.parts.map(p => `<i style="background:${cor(p.ck)}"></i>`).join('')}</span><span class="main"><b>${esc(it.nome)}</b><small>${it.parts.length > 1 ? it.parts.length + ' cultivares' : esc(it.parts[0].c || 'Sem cultivar')} · ${fHa(it.ha)}${it.polys.length ? '' : ' · sem contorno'}</small></span>${badge(it)}</button>`).join('');
+  if (!D.items.length) h += `<p class="muted">Nenhum talhão ainda. Toque em “⚙ Dados” para importar.</p>`;
+  const root = $('#talhoes'), act = document.activeElement?.id === 'q';
+  root.innerHTML = h;
+  if (act) { const i = $('#q'); i.focus(); i.setSelectionRange(qv.length, qv.length); }
+}
+function renderCult() {
+  let h = '<p class="muted">Toque numa cultivar para ver só ela no mapa. Toque no quadrado de cor para trocar a cor.</p>';
+  h += D.cults.map(c => `<div class="card"><div style="display:flex;align-items:center;gap:12px"><label class="swatch" style="background:${c.cor}"><input type="color" value="${c.cor}" data-color="${esc(c.ck)}"></label><div style="flex:1;min-width:0"><h3 style="margin:0">${esc(c.nome)}</h3><span class="muted">${c.n} talhão(ões) · ${fHa(c.ha)}</span></div><button class="chip" data-act="cultMap" data-k="${esc(c.ck)}">Ver no mapa</button></div>
+  <div class="bar"><i style="width:${c.ha ? c.haCol / c.ha * 100 : 0}%"></i></div>
+  <div class="kv" style="margin-top:8px"><div><span>Plantados</span><b>${F2.format(c.ha)} ha</b></div><div><span>Colhidos</span><b>${F2.format(c.haCol)} ha</b></div><div><span>Total de sacas</span><b>${F0.format(c.sacas)}</b></div><div><span>Média (sc/ha)</span><b>${c.media != null ? F1.format(c.media) : '—'}</b></div></div></div>`).join('');
+  if (!D.cults.length) h += '<p class="muted">Importe a planilha para ver as cultivares.</p>';
+  h += '<p class="muted">Média ponderada pela área: total de sacas ÷ hectares já colhidos.</p>';
+  const act = document.activeElement?.dataset?.color;
+  if (act && $('#cultivares').contains(document.activeElement)) return; // não recria enquanto escolhe cor
+  $('#cultivares').innerHTML = h;
+}
+function renderResumo() {
+  const s = D.stats;
+  const diff = D.haPlan ? D.haExtra : 0;
+  const conf = !D.items.length ? '' : Object.keys(S.plan).length
+    ? `<div class="${diff < 0.005 ? 'okmsg' : 'warn'}"><b>Conferência de hectares</b><br>Planilha: ${fHa(D.haPlan)}<br>App: ${fHa(s.ha)}${diff >= 0.005 ? ` (inclui ${fHa(diff)} de contornos sem linha na planilha)` : ' ✔ bate com a planilha'}<br><span class="muted">Contornos (KML): ${fHa(D.haKmlTot)} — medidos no mapa, só para comparar.</span></div>`
+    : `<div class="warn">Sem planilha: os hectares vêm da medida do contorno (${fHa(D.haKmlTot)}).</div>`;
+  $('#resumo').innerHTML = `<div class="card" style="text-align:center"><h3>Colheita da safra</h3><div class="ring" style="background:conic-gradient(var(--ok) ${s.pct * 3.6}deg,var(--line) 0)"><div><b>${F1.format(s.pct)}%</b><span class="muted">colhido</span></div></div><div class="muted">${F0.format(s.nCol)} de ${F0.format(s.n)} talhões colhidos por inteiro</div></div>
+  <div class="kv"><div><span>Total de hectares</span><b>${F2.format(s.ha)}</b></div><div><span>Hectares colhidos</span><b>${F2.format(s.haCol)}</b></div><div><span>Falta colher</span><b>${F2.format(s.ha - s.haCol)} ha</b></div><div><span>Total de sacas</span><b>${F0.format(s.sacas)}</b></div><div style="grid-column:1/-1"><span>Média geral (sc/ha, ponderada pela área)</span><b>${s.media != null ? F1.format(s.media) : '—'}</b></div></div>
+  ${conf}<button class="big" data-act="share">Compartilhar resumo (WhatsApp)</button>`;
+}
+function resumoTexto() {
+  const s = D.stats;
+  let t = `*Colheita ${S.fazenda || ''}*\n${F1.format(s.pct)}% colhido · ${F2.format(s.haCol)} de ${F2.format(s.ha)} ha\nSacas: ${F0.format(s.sacas)} · Média: ${s.media != null ? F1.format(s.media) + ' sc/ha' : '—'}\n`;
+  for (const c of D.cults) t += `\n${c.nome}: ${F2.format(c.haCol)}/${F2.format(c.ha)} ha · ${F0.format(c.sacas)} sc${c.media != null ? ' · ' + F1.format(c.media) + ' sc/ha' : ''}`;
+  return t.trim();
+}
+function render() {
+  $('#sub').textContent = S.fazenda ? `${S.fazenda} · ${D.items.length} talhões · ${F0.format(D.stats.ha)} ha` : 'Importe o mapa e a planilha';
+  renderMapa(); renderTalhoes(); renderCult(); renderResumo(); req();
+}
+function refresh() { derive(); save(); render(); }
+function setTab(t) {
+  currentTab = t;
+  $$('.tab').forEach(e => e.classList.toggle('on', e.id === 'tab-' + t));
+  $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (t === 'mapa') { sizeMap(); req(); }
+  else { const el = $('#tab-' + t); el.scrollTop = 0; }
+}
+
+/* ---------- cartão do talhão ---------- */
+let sheetOpen = false;
+function showSheet(html) {
+  $('#panel').innerHTML = html; $('#sheet').classList.add('on'); $('#panel').scrollTop = 0;
+  if (!sheetOpen) { sheetOpen = true; try { history.pushState({ sheet: 1 }, ''); } catch (_) { } }
+}
+function closeSheet(fromPop) {
+  if (!sheetOpen) return;
+  sheetOpen = false; $('#sheet').classList.remove('on'); $('#panel').innerHTML = '';
+  if (!fromPop && history.state && history.state.sheet) history.back();
+  if (sel) { sel = null; req(); }
+}
+window.addEventListener('popstate', () => closeSheet(true));
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+function openTalhao(key, noSel) {
+  const it = D.byKey.get(key); if (!it) return;
+  if (!noSel) sel = key; req();
+  const multi = it.parts.length > 1;
+  let h = `<div class="hd"><h2>${esc(it.nome)}</h2><button class="x" data-act="closeSheet" aria-label="Fechar">×</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${badge(it)}<span class="badge" style="background:#fff;color:var(--brown)">${fHa(it.ha)}</span></div>`;
+  if (it.semPlanilha) h += `<div class="warn">Este contorno não tem linha na planilha. Os hectares são os medidos no mapa.</div>`;
+  h += it.parts.map((p, i) => {
+    const v = p.colhido ? String(p.sacasLanc).replace('.', ',') : '';
+    return `<div class="part" data-i="${i}"><div class="l1"><span class="dot" style="background:${cor(p.ck)}"></span>${esc(p.c || 'Sem cultivar')}<span class="ha">${fHa(p.ha)}</span></div>
+    <div class="muted">${p.pl ? 'Plantio: ' + esc(p.pl) + ' · ' : ''}Situação: <b>${p.colhido ? 'colhido' + (p.data ? ' em ' + p.data.split('-').reverse().join('/') : '') : 'plantado'}</b></div>
+    <div class="lbl">Total colhido (sacas)</div>
+    <input class="sc" inputmode="decimal" placeholder="0" value="${v}" data-in="${i}" aria-label="Total colhido em sacas">
+    <div class="calc" data-calc="${i}">${p.colhido && p.scha != null ? '= ' + F1.format(p.scha) + ' sacas por hectare' : ''}</div>
+    <button class="big" style="margin:4px 0" data-act="baixa" data-k="${esc(key)}" data-i="${i}">${p.colhido ? 'Salvar correção' : '✔ Dar baixa (colhido)'}</button>
+    ${p.colhido ? `<button class="big alt" style="min-height:48px;margin:4px 0" data-act="desfazer" data-k="${esc(key)}" data-i="${i}">Desfazer baixa</button>` : ''}</div>`;
+  }).join('');
+  if (it.polys.length) h += `<button class="big alt" data-act="verMapa" data-k="${esc(key)}">Ver no mapa</button>`;
+  if (multi && it.nCol) h += `<p class="muted">Colhido até agora: ${F0.format(it.sacas)} sacas em ${fHa(it.haCol)} (${F1.format(it.scha)} sc/ha).</p>`;
+  showSheet(h);
+}
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.matches('input.sc')) {
+    const key = $('[data-act="baixa"]', t.closest('.part')).dataset.k, it = D.byKey.get(key), p = it.parts[+t.dataset.in];
+    const n = parseNum(t.value), c = $(`[data-calc="${t.dataset.in}"]`);
+    c.textContent = n > 0 && p.ha > 0 ? '= ' + F1.format(n / p.ha) + ' sacas por hectare' : (n > 0 ? 'Sem hectares: não dá para calcular sc/ha' : '');
+  }
+  if (t.id === 'q') renderTalhoes();
+});
+function baixa(key, i) {
+  const it = D.byKey.get(key), p = it.parts[i];
+  const inp = $(`input.sc[data-in="${i}"]`), n = parseNum(inp.value);
+  if (!(n > 0)) { inp.focus(); return toast('Digite o total colhido em sacas.'); }
+  const data = S.lanc[p.lk]?.data || new Date().toISOString().slice(0, 10);
+  S.lanc[p.lk] = { sacas: n, data };
+  refresh(); toast(p.ha > 0 ? `Baixa feita: ${F1.format(n / p.ha)} sc/ha` : 'Baixa feita.');
+  openTalhao(key, true);
+}
+function desfazer(key, i) {
+  const p = D.byKey.get(key).parts[i];
+  if (!confirm('Desfazer a baixa deste talhão?')) return;
+  delete S.lanc[p.lk]; refresh(); openTalhao(key, true);
+}
+
+/* ---------- Dados: importar / backup / vínculos ---------- */
+function dadosSheet() {
+  showSheet(`<div class="hd"><h2>Dados</h2><button class="x" data-act="closeSheet">×</button></div>
+  <h2 class="sec">Importar</h2>
+  <button class="big" data-act="impKml">Importar contornos (KML/KMZ)</button>
+  <button class="big" data-act="impPlan">Importar planilha (Excel/CSV)</button>
+  <p class="muted">Planilha: colunas <b>Talhão</b>, <b>Cultivar</b>, <b>Hectares</b> (e, se quiser, <b>Plantio</b>). Um talhão com várias cultivares ocupa várias linhas. Os dados lançados de colheita são mantidos.</p>
+  <button class="big alt" data-act="vinc">Vincular nomes (mapa × planilha)</button>
+  <h2 class="sec">Sem internet</h2>
+  <button class="big alt" id="btnTiles" data-act="tiles">⬇ Baixar mapa para usar sem internet</button>
+  <h2 class="sec">Backup</h2>
+  <button class="big alt" data-act="expBackup">Exportar backup (arquivo)</button>
+  <button class="big alt" data-act="impBackup">Importar backup</button>
+  <h2 class="sec">App</h2>
+  <button class="big alt" data-act="update">Atualizar o app</button>
+  <button class="big danger" data-act="limpar">Apagar tudo deste aparelho</button>
+  <p class="muted">Versão ${VERSION}. Os dados ficam só neste aparelho.</p>`);
+}
+function vincSheet() {
+  const planOpts = Object.entries(S.plan).sort((a, b) => a[1].nome.localeCompare(b[1].nome, 'pt-BR', { numeric: true }));
+  const geos = Object.entries(S.geo).sort((a, b) => a[1].nome.localeCompare(b[1].nome, 'pt-BR', { numeric: true }));
+  let h = `<div class="hd"><h2>Vincular nomes</h2><button class="x" data-act="closeSheet">×</button></div><p class="muted">Para cada contorno do mapa, escolha a linha da planilha. Vários contornos podem apontar para o mesmo talhão.</p>`;
+  h += geos.map(([gk, g]) => {
+    const cur = D.link[gk] || '';
+    return `<div class="card"><b>${esc(g.nome)}</b> <span class="muted">· ${fHa(g.ha)} no mapa</span><select class="pick" data-alias="${esc(gk)}"><option value="">— sem vínculo —</option>${planOpts.map(([pk, p]) => `<option value="${esc(pk)}" ${pk === cur ? 'selected' : ''}>${esc(p.nome)} (${F2.format(p.parts.reduce((a, x) => a + x.ha, 0))} ha)</option>`).join('')}</select></div>`;
+  }).join('');
+  const sem = D.semContorno; if (sem.length) h += `<div class="warn"><b>Na planilha, sem contorno:</b> ${sem.map(esc).join(', ')}</div>`;
+  showSheet(h);
+}
+function reportSheet(title) {
+  const linked = Object.keys(S.geo).filter(g => D.link[g]).length;
+  let h = `<div class="hd"><h2>${esc(title)}</h2><button class="x" data-act="closeSheet">×</button></div>`;
+  h += `<div class="okmsg">${Object.keys(S.geo).length} contorno(s) · ${Object.keys(S.plan).length} talhão(ões) na planilha · ${linked} ligado(s)</div>`;
+  if (D.auto.length) h += `<div class="warn"><b>Ligados por nome parecido (confira):</b><br>${D.auto.map(([a, b]) => `${esc(a)} → ${esc(b)}`).join('<br>')}</div>`;
+  if (D.semPlanilha.length) h += `<div class="warn"><b>Contornos sem linha na planilha:</b> ${D.semPlanilha.map(esc).join(', ')}</div>`;
+  if (D.semContorno.length) h += `<div class="warn"><b>Talhões da planilha sem contorno:</b> ${D.semContorno.map(esc).join(', ')}</div>`;
+  if (Object.keys(S.plan).length) h += `<div class="${D.haExtra < 0.005 ? 'okmsg' : 'warn'}">Hectares — planilha: <b>${fHa(D.haPlan)}</b> · app: <b>${fHa(D.stats.ha)}</b></div>`;
+  h += `<button class="big" data-act="closeSheet">OK</button>`;
+  if (D.semPlanilha.length || D.semContorno.length) h += `<button class="big alt" data-act="vinc">Vincular nomes agora</button>`;
+  showSheet(h);
+}
+async function importKml(files) {
+  let n = 0, dup = 0;
+  for (const f of files) {
+    try {
+      let text;
+      if (/\.kmz$/i.test(f.name)) { const z = await unzip(await f.arrayBuffer()); const nm = z.names.find(x => /\.kml$/i.test(x)); text = nm ? await z.text(nm) : null; }
+      else text = await f.text();
+      if (!text) throw new Error('Sem KML dentro do arquivo.');
+      for (const pm of parseKml(text)) {
+        const gk = nameKey(pm.nome);
+        const g = S.geo[gk] || (S.geo[gk] = { nome: pm.nome, polys: [], ha: 0 });
+        if (!S.fazenda && pm.fazenda) S.fazenda = pm.fazenda;
+        for (const rings of pm.polys) {
+          const h = polyHash(rings);
+          if (g.polys.some(p => polyHash(p) === h)) { dup++; continue; }
+          g.polys.push(rings); n++;
+        }
+        g.ha = g.polys.reduce((a, r) => a + polyHa(r), 0);
+      }
+    } catch (e) { toast(`${f.name}: ${e.message}`); }
+  }
+  if (!n && !dup) return toast('Nenhum contorno encontrado no arquivo.');
+  derive(); save(); render(); fitAll();
+  reportSheet('Contornos importados');
+  if (dup) toast(`${dup} contorno(s) repetido(s) ignorado(s).`);
+}
+async function importPlan(f) {
+  try {
+    const buf = await f.arrayBuffer();
+    const sheets = /\.xlsx$/i.test(f.name) ? await readXlsx(buf) : /\.xls$/i.test(f.name) ? (() => { throw new Error('Formato .xls antigo: salve como .xlsx ou CSV.'); })() : readCsv(buf);
+    let res = null;
+    for (const sh of sheets) { const r = parsePlan(sh.rows); if (r.rows.length) { res = r; break; } }
+    if (!res) return toast('Não achei talhão/cultivar/hectares na planilha. Veja as colunas.');
+    const plan = {};
+    for (const r of res.rows) {
+      const k = nameKey(r.nome); if (!k) continue;
+      const p = plan[k] || (plan[k] = { nome: r.nome, parts: [] });
+      const ck = cultKey(r.cultivar), ex = p.parts.find(x => cultKey(x.c) === ck);
+      if (ex) ex.ha += r.ha; else p.parts.push({ c: r.cultivar, ha: r.ha, pl: r.pl });
+    }
+    S.plan = plan;
+    derive(); save(); render();
+    reportSheet('Planilha importada');
+  } catch (e) { toast(e.message || 'Erro ao ler a planilha.'); }
+}
+function expBackup() {
+  const blob = new Blob([JSON.stringify({ app: 'mapa-colheita', exportado: new Date().toISOString(), estado: S })], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `backup-mapa-colheita-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  toast('Backup salvo. Guarde o arquivo em local seguro.');
+}
+async function impBackup(f) {
+  try {
+    const j = JSON.parse(await f.text()), e = j.estado || j;
+    if (!e.geo || !e.plan || !e.lanc) throw 0;
+    if (!confirm('Importar o backup vai substituir os dados deste aparelho. Continuar?')) return;
+    S = Object.assign(freshState(), e); S.ui = Object.assign(freshState().ui, e.ui || {});
+    derive(); save(); render(); closeSheet(); fitAll(); toast('Backup importado.');
+  } catch (_) { toast('Arquivo de backup inválido.'); }
+}
+
+/* ---------- avisos ---------- */
+let toastT = 0;
+function toast(msg, btn, fn) {
+  $('#toastMsg').textContent = msg;
+  const b = $('#toastBtn'); b.hidden = !btn; if (btn) { b.textContent = btn; b.onclick = fn; }
+  $('#toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), btn ? 9000 : 3800);
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click', async e => {
+  const tb = e.target.closest('[data-tab]'); if (tb) { setTab(tb.dataset.tab); return; }
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const a = t.dataset.act, k = t.dataset.k;
+  switch (a) {
+    case 'dados': dadosSheet(); break;
+    case 'closeSheet': closeSheet(); break;
+    case 'impKml': $('#fKml').click(); break;
+    case 'impPlan': $('#fPlan').click(); break;
+    case 'impBackup': $('#fBackup').click(); break;
+    case 'expBackup': expBackup(); break;
+    case 'vinc': vincSheet(); break;
+    case 'tiles': baixarMapa(t); break;
+    case 'zin': zoomAt(M.W / 2, M.H / 2, 1); req(); break;
+    case 'zout': zoomAt(M.W / 2, M.H / 2, -1); req(); break;
+    case 'fit': fitAll(); break;
+    case 'loc': locate(); break;
+    case 'base': S.ui.base = S.ui.base === 'sat' ? 'rua' : 'sat'; save(); req(); toast(S.ui.base === 'sat' ? 'Fundo: satélite' : 'Fundo: mapa de ruas'); break;
+    case 'falta': S.ui.falta = !S.ui.falta; save(); render(); if (currentTab === 'mapa') fitAll(); break;
+    case 'cult': S.ui.cult = S.ui.cult === k ? '' : k; save(); render(); fitAll(); break;
+    case 'cultMap': S.ui.cult = k; save(); render(); setTab('mapa'); fitAll(); break;
+    case 'open': openTalhao(k, true); break;
+    case 'verMapa': { const it = D.byKey.get(k); sel = k; closeSheet(); sel = k; setTab('mapa'); fitBox(it.bb, 0.6); break; }
+    case 'baixa': baixa(k, +t.dataset.i); break;
+    case 'desfazer': desfazer(k, +t.dataset.i); break;
+    case 'share': { const tx = resumoTexto(); try { if (navigator.share) await navigator.share({ text: tx }); else { await navigator.clipboard.writeText(tx); toast('Resumo copiado.'); } } catch (_) { } break; }
+    case 'update': {
+      if (!('serviceWorker' in navigator)) return toast('Atualização automática indisponível aqui.');
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) return toast('Abra o app com internet uma vez para ativar.');
+      toast('Procurando atualização…'); await reg.update().catch(() => { });
+      setTimeout(() => toast('Você está com a versão mais recente.'), 2500); break;
+    }
+    case 'limpar': if (confirm('Apagar TODOS os dados deste aparelho (mapa, planilha e colheita lançada)? Faça um backup antes.')) { S = freshState(); derive(); save(); render(); closeSheet(); } break;
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.chg === 'cult') { S.ui.cult = t.value; save(); render(); fitAll(); }
+  if (t.dataset.color) { S.cores[t.dataset.color] = t.value; save(); derive(); renderMapa(); req(); }
+  if (t.dataset.alias != null) { S.alias[t.dataset.alias] = t.value; derive(); save(); render(); }
+  if (t.id === 'fKml' && t.files.length) { importKml([...t.files]); t.value = ''; }
+  if (t.id === 'fPlan' && t.files.length) { importPlan(t.files[0]); t.value = ''; }
+  if (t.id === 'fBackup' && t.files.length) { impBackup(t.files[0]); t.value = ''; }
+});
+window.addEventListener('resize', () => { sizeMap(); req(); });
+
+/* ---------- início ---------- */
+(async function init() {
+  await Store.open();
+  const saved = await Store.get('estado');
+  if (saved && saved.geo) { S = Object.assign(freshState(), saved); S.ui = Object.assign(freshState().ui, saved.ui || {}); }
+  try { navigator.storage?.persist?.(); } catch (_) { }
+  derive(); render(); sizeMap();
+  if (D.items.some(i => i.bb)) fitAll();
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch(() => { });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('App atualizado.', 'Recarregar', () => location.reload()); });
+  }
+  window.__app = { get S() { return S; }, get D() { return D; }, parseKml, parsePlan, readXlsx, readCsv, importKml, importPlan, derive, M };
+})();
+</script>
+</body>
+</html>
