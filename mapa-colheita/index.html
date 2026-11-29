@@ -107,6 +107,7 @@ h2.sec{font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--
 .sheet .hd h2{margin:0;flex:1;font-size:22px}
 .x{width:48px;height:48px;border-radius:14px;border:0;background:var(--card);font-size:24px;font-weight:700;flex:none}
 .part{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}
+.part.hl{outline:3px solid var(--terra)}
 .part .l1{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px}
 .part .l1 .ha{margin-left:auto}
 .part input.sc{width:100%;min-height:58px;border-radius:14px;border:2px solid var(--line);background:#fff;font-size:26px;font-weight:800;padding:0 14px;margin-top:8px;text-align:right}
@@ -484,6 +485,7 @@ function derive() {
     }
     it.bb = it.polys.length ? bb : null;
     it.cen = big ? centroid(big.n[0]) : null;
+    splitParts(it);
   }
   arr.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
   const cults = [...cmap.values()].sort((a, b) => b.ha - a.ha);
@@ -495,6 +497,46 @@ function derive() {
   const haPlan = Object.values(S.plan).reduce((a, p) => a + p.parts.reduce((b, x) => b + x.ha, 0), 0);
   const haKmlTot = Object.values(S.geo).reduce((a, g) => a + g.ha, 0);
   D = { items: arr, cults, stats: st, auto, semPlanilha, semContorno, haPlan, haKmlTot, haExtra: arr.filter(i => i.kmlOnly).reduce((a, i) => a + i.ha, 0), byKey: new Map(arr.map(i => [i.key, i])), link };
+}
+const bboxOf = r => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of r) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); } return b; };
+const polyAreaN = r => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+function clipU(r, ux, uy, c, less) {
+  const out = [], n = r.length, sg = less ? -1 : 1;
+  for (let i = 0; i < n; i++) {
+    const cu = r[i], pv = r[(i + n - 1) % n], dc = cu[0] * ux + cu[1] * uy - c, dp = pv[0] * ux + pv[1] * uy - c;
+    const ic = sg * dc >= 0, ip = sg * dp >= 0;
+    const inter = () => { const t = dp / (dp - dc); return [pv[0] + (cu[0] - pv[0]) * t, pv[1] + (cu[1] - pv[1]) * t]; };
+    if (ic) { if (!ip) out.push(inter()); out.push(cu); } else if (ip) out.push(inter());
+  }
+  return out;
+}
+/* Cada cultivar ocupa uma faixa do talhão com área proporcional aos hectares da planilha (mapa de plantio). */
+function splitParts(it) {
+  const parts = it.parts;
+  if (!it.polys.length) { parts.forEach(p => { p.regions = []; p.cen = null; }); return; }
+  if (parts.length === 1) { parts[0].regions = it.polys; parts[0].cen = it.cen; return; }
+  const outers = it.polys.map(p => p.n[0]), pts = outers.flat();
+  let m0 = 0, m1 = 0; pts.forEach(p => { m0 += p[0]; m1 += p[1]; }); m0 /= pts.length; m1 /= pts.length;
+  let cxx = 0, cyy = 0, cxy = 0; pts.forEach(p => { const dx = p[0] - m0, dy = p[1] - m1; cxx += dx * dx; cyy += dy * dy; cxy += dx * dy; });
+  const th = 0.5 * Math.atan2(2 * cxy, cxx - cyy); let ux = Math.cos(th), uy = Math.sin(th);
+  if (ux < -1e-9 || (Math.abs(ux) < 1e-9 && uy < 0)) { ux = -ux; uy = -uy; }
+  const ds = pts.map(p => p[0] * ux + p[1] * uy); let lo = Infinity, hi = -Infinity; for (const d of ds) { if (d < lo) lo = d; if (d > hi) hi = d; }
+  const total = outers.reduce((a, r) => a + polyAreaN(r), 0), sumHa = parts.reduce((a, p) => a + p.ha, 0) || 1;
+  const areaLess = c => outers.reduce((a, r) => { const q = clipU(r, ux, uy, c, true); return a + (q.length > 2 ? polyAreaN(q) : 0); }, 0);
+  const cuts = [lo - 1]; let acc = 0;
+  for (let k = 0; k < parts.length - 1; k++) {
+    acc += parts[k].ha / sumHa; let a = lo, b = hi;
+    for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (areaLess(m) < acc * total) a = m; else b = m; }
+    cuts.push((a + b) / 2);
+  }
+  cuts.push(hi + 1);
+  parts.forEach((p, k) => {
+    const regs = [];
+    for (const r of outers) { let q = clipU(r, ux, uy, cuts[k], false); if (q.length > 2) q = clipU(q, ux, uy, cuts[k + 1], true); if (q.length > 2) regs.push(q); }
+    p.regions = regs.map(q => ({ n: [q], bb: bboxOf(q) }));
+    const big = regs.sort((a, b) => polyAreaN(b) - polyAreaN(a))[0];
+    p.cen = big ? centroid(big) : null;
+  });
 }
 function centroid(r) {
   let a = 0, cx = 0, cy = 0;
@@ -513,7 +555,7 @@ const cor = ck => S.cores[ck] || '#999';
 const M = { z: 4, cx: mx(-50), cy: my(-15), W: 0, H: 0 };
 const mapEl = $('#map'), tilesEl = $('#tiles'), svg = $('#svg');
 const tileCache = new Map();
-let raf = 0, myPos = null;
+let raf = 0, myPos = null, selPart = -1;
 const TILE_URL = {
   sat: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
   rua: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
@@ -575,37 +617,39 @@ function draw() {
   drawTiles();
   const S0 = 256 * 2 ** M.z, W = M.W, H = M.H;
   const sx = nx => (nx - M.cx) * S0 + W / 2, sy = ny => (ny - M.cy) * S0 + H / 2;
-  let defs = '', body = '', labels = '';
+  let body = '', labels = '';
+  const path = r => 'M' + r.map(p => (sx(p[0]) | 0) + ',' + (sy(p[1]) | 0)).join('L') + 'Z';
   for (const it of visible()) {
     if (!it.bb) continue;
     const bx0 = sx(it.bb[0]), bx1 = sx(it.bb[2]), by0 = sy(it.bb[1]), by1 = sy(it.bb[3]);
     if (bx1 < -20 || bx0 > W + 20 || by1 < -20 || by0 > H + 20) continue;
-    let fill;
-    const parts = S.ui.cult ? it.parts.filter(p => p.ck === S.ui.cult) : it.parts;
-    if (parts.length > 1) {
-      const tot = parts.reduce((a, p) => a + p.ha, 0) || 1; let acc = 0, st = '';
-      parts.forEach(p => { const a = acc / tot, b = (acc + p.ha) / tot; st += `<stop offset="${a}" stop-color="${cor(p.ck)}"/><stop offset="${b}" stop-color="${cor(p.ck)}"/>`; acc += p.ha; });
-      const id = 'g' + defs.length;
-      defs += `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0.55">${st}</linearGradient>`;
-      fill = `url(#${id})`;
-    } else fill = cor(parts[0].ck);
-    const full = it.status === 'colhido', op = full ? 0.9 : it.status === 'parcial' ? 0.65 : 0.42;
-    let d = '';
-    for (const pl of it.polys) for (const r of pl.n) {
-      d += 'M' + r.map(p => (sx(p[0]) | 0) + ',' + (sy(p[1]) | 0)).join('L') + 'Z';
+    const shown = it.parts.map((p, i) => [p, i]).filter(([p]) => (!S.ui.cult || p.ck === S.ui.cult) && (!S.ui.falta || !p.colhido));
+    if (!shown.length) continue;
+    const isSel = sel === it.key, multi = it.parts.length > 1;
+    for (const [p, i] of shown) {
+      let d = ''; for (const rg of p.regions) for (const r of rg.n) d += path(r);
+      const sp = isSel && selPart === i;
+      body += `<path d="${d}" fill="${cor(p.ck)}" fill-opacity="${p.colhido ? 0.9 : 0.42}" fill-rule="evenodd" stroke="${sp ? '#fff' : 'rgba(20,12,6,.6)'}" stroke-width="${sp ? 3.5 : 1}" stroke-linejoin="round"/>`;
     }
-    const isSel = sel === it.key;
-    body += `<path d="${d}" fill="${fill}" fill-opacity="${op}" fill-rule="evenodd" stroke="${isSel ? '#fff' : '#1b120b'}" stroke-width="${isSel ? 4 : 1.6}" stroke-linejoin="round"/>`;
-    if (isSel) body += `<path d="${d}" fill="none" stroke="#C2603E" stroke-width="1.5"/>`;
+    let d = ''; for (const pl of it.polys) for (const r of pl.n) d += path(r);
+    body += `<path d="${d}" fill="none" stroke="${isSel ? '#fff' : '#1b120b'}" stroke-width="${isSel ? 4 : 1.8}" stroke-linejoin="round"/>`;
+    if (isSel) body += `<path d="${d}" fill="none" stroke="#C2603E" stroke-width="1.4"/>`;
     const w = bx1 - bx0;
-    if (it.cen && (w > 46 || M.z >= 15.5)) {
-      const mark = full ? '✓ ' : it.status === 'parcial' ? '◐ ' : '';
-      labels += `<text x="${sx(it.cen[0]).toFixed(1)}" y="${sy(it.cen[1]).toFixed(1)}" font-size="${w > 150 ? 15 : 12.5}">${esc(mark + it.nome)}</text>`;
+    if (!multi) {
+      const p = it.parts[0], mark = p.colhido ? '✓ ' : '';
+      if (it.cen && (w > 46 || M.z >= 15.5)) labels += `<text x="${sx(it.cen[0]).toFixed(1)}" y="${sy(it.cen[1]).toFixed(1)}" font-size="${w > 150 ? 15 : 12.5}">${esc(mark + it.nome)}</text>`;
+    } else {
+      if (w > 46) labels += `<text x="${((bx0 + bx1) / 2).toFixed(1)}" y="${(by0 - 7).toFixed(1)}" font-size="${w > 150 ? 15 : 12.5}">${esc((it.status === 'colhido' ? '✓ ' : it.status === 'parcial' ? '◐ ' : '') + it.nome)}</text>`;
+      for (const [p] of shown) {
+        if (!p.cen) continue;
+        const rb = p.regions[0]?.bb; if (!rb) continue;
+        if (((rb[2] - rb[0]) * S0 > 34 && (rb[3] - rb[1]) * S0 > 14) || M.z >= 15.5) labels += `<text x="${sx(p.cen[0]).toFixed(1)}" y="${(sy(p.cen[1]) + 4).toFixed(1)}" font-size="11">${esc((p.colhido ? '✓ ' : '') + (p.c || 'Sem cultivar'))}</text>`;
+      }
     }
   }
   let extra = '';
   if (myPos) { const x = sx(myPos[0]), y = sy(myPos[1]); extra = `<circle cx="${x}" cy="${y}" r="16" fill="#2979FF" fill-opacity=".25"/><circle cx="${x}" cy="${y}" r="7" fill="#2979FF" stroke="#fff" stroke-width="3"/>`; }
-  svg.innerHTML = `<defs>${defs}</defs>${body}${labels}${extra}`;
+  svg.innerHTML = `${body}${labels}${extra}`;
 }
 /* gestos */
 const ptrs = new Map(); let gest = null;
@@ -647,12 +691,19 @@ mapEl.addEventListener('wheel', e => { e.preventDefault(); const r = mapEl.getBo
 function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; } return c; }
 function tapMap(px, py) {
   const S0 = 256 * 2 ** M.z, x = M.cx + (px - M.W / 2) / S0, y = M.cy + (py - M.H / 2) / S0;
-  const list = visible().filter(i => i.bb).reverse();
-  for (const it of list) for (const pl of it.polys) {
-    if (x < pl.bb[0] || x > pl.bb[2] || y < pl.bb[1] || y > pl.bb[3]) continue;
-    if (inRing(x, y, pl.n[0]) && !pl.n.slice(1).some(h => inRing(x, y, h))) { openTalhao(it.key); return; }
+  for (const it of visible().filter(i => i.bb).reverse()) {
+    if (x < it.bb[0] || x > it.bb[2] || y < it.bb[1] || y > it.bb[3]) continue;
+    for (let i = 0; i < it.parts.length; i++) {
+      const p = it.parts[i];
+      if (S.ui.cult && p.ck !== S.ui.cult) continue;
+      if (S.ui.falta && p.colhido) continue;
+      for (const pl of p.regions) {
+        if (x < pl.bb[0] || x > pl.bb[2] || y < pl.bb[1] || y > pl.bb[3]) continue;
+        if (inRing(x, y, pl.n[0]) && !pl.n.slice(1).some(h => inRing(x, y, h))) { openTalhao(it.key, false, i); return; }
+      }
+    }
   }
-  if (sel) { sel = null; req(); }
+  if (sel) { sel = null; selPart = -1; req(); }
 }
 function locate() {
   if (!navigator.geolocation) return toast('Este aparelho não tem GPS no navegador.');
@@ -713,7 +764,7 @@ function renderMapa() {
   } else em.hidden = true;
   const vis = visible();
   const cs = D.cults.filter(c => !S.ui.cult || c.ck === S.ui.cult);
-  $('#legend').innerHTML = D.items.length ? `<div class="legend"><div class="chips">${D.cults.map(c => `<button class="chip ${S.ui.cult === c.ck ? 'on' : ''}" data-act="cult" data-k="${esc(c.ck)}"><span class="dot" style="background:${c.cor}"></span>${esc(c.nome)}</button>`).join('')}</div><div class="hint">Cor forte ✓ = colhido · cor clara = falta colher · ◐ = colhido em parte · listrado = mais de uma cultivar${vis.length !== D.items.length ? ` · mostrando ${vis.length} de ${D.items.length}` : ''}</div></div>` : '';
+  $('#legend').innerHTML = D.items.length ? `<div class="legend"><div class="chips">${D.cults.map(c => `<button class="chip ${S.ui.cult === c.ck ? 'on' : ''}" data-act="cult" data-k="${esc(c.ck)}"><span class="dot" style="background:${c.cor}"></span>${esc(c.nome)}</button>`).join('')}</div><div class="hint">Cor forte ✓ = colhido · cor clara = falta colher · talhão com várias cultivares é dividido por cultivar${vis.length !== D.items.length ? ` · mostrando ${vis.length} de ${D.items.length}` : ''}</div></div>` : '';
   void cs;
 }
 function badge(it) {
@@ -784,22 +835,22 @@ function closeSheet(fromPop) {
   if (!sheetOpen) return;
   sheetOpen = false; $('#sheet').classList.remove('on'); $('#panel').innerHTML = '';
   if (!fromPop && history.state && history.state.sheet) history.back();
-  if (sel) { sel = null; req(); }
+  if (sel) { sel = null; selPart = -1; req(); }
 }
 window.addEventListener('popstate', () => closeSheet(true));
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
-function openTalhao(key, noSel) {
+function openTalhao(key, noSel, partIdx = -1) {
   const it = D.byKey.get(key); if (!it) return;
-  if (!noSel) sel = key; req();
+  if (!noSel) { sel = key; selPart = partIdx; } req();
   const multi = it.parts.length > 1;
   let h = `<div class="hd"><h2>${esc(it.nome)}</h2><button class="x" data-act="closeSheet" aria-label="Fechar">×</button></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${badge(it)}<span class="badge" style="background:#fff;color:var(--brown)">${fHa(it.ha)}</span></div>`;
   if (it.semPlanilha) h += `<div class="warn">Este contorno não tem linha na planilha. Os hectares são os medidos no mapa.</div>`;
   h += it.parts.map((p, i) => {
     const v = p.colhido ? String(p.sacasLanc).replace('.', ',') : '';
-    return `<div class="part" data-i="${i}"><div class="l1"><span class="dot" style="background:${cor(p.ck)}"></span>${esc(p.c || 'Sem cultivar')}<span class="ha">${fHa(p.ha)}</span></div>
+    return `<div class="part ${i === partIdx ? 'hl' : ''}" data-i="${i}"><div class="l1"><span class="dot" style="background:${cor(p.ck)}"></span>${esc(p.c || 'Sem cultivar')}<span class="ha">${fHa(p.ha)}</span></div>
     <div class="muted">${p.pl ? 'Plantio: ' + esc(p.pl) + ' · ' : ''}Situação: <b>${p.colhido ? 'colhido' + (p.data ? ' em ' + p.data.split('-').reverse().join('/') : '') : 'plantado'}</b></div>
     <div class="lbl">Total colhido (sacas)</div>
     <input class="sc" inputmode="decimal" placeholder="0" value="${v}" data-in="${i}" aria-label="Total colhido em sacas">
@@ -809,7 +860,9 @@ function openTalhao(key, noSel) {
   }).join('');
   if (it.polys.length) h += `<button class="big alt" data-act="verMapa" data-k="${esc(key)}">Ver no mapa</button>`;
   if (multi && it.nCol) h += `<p class="muted">Colhido até agora: ${F0.format(it.sacas)} sacas em ${fHa(it.haCol)} (${F1.format(it.scha)} sc/ha).</p>`;
+  if (multi) h += `<p class="muted">No mapa, cada cultivar aparece demarcada dentro do talhão, com área proporcional aos hectares do mapa de plantio.</p>`;
   showSheet(h);
+  if (partIdx >= 0) $('.part.hl')?.scrollIntoView({ block: 'center' });
 }
 document.addEventListener('input', e => {
   const t = e.target;
@@ -969,7 +1022,7 @@ document.addEventListener('click', async e => {
     case 'cult': S.ui.cult = S.ui.cult === k ? '' : k; save(); render(); fitAll(); break;
     case 'cultMap': S.ui.cult = k; save(); render(); setTab('mapa'); fitAll(); break;
     case 'open': openTalhao(k, true); break;
-    case 'verMapa': { const it = D.byKey.get(k); sel = k; closeSheet(); sel = k; setTab('mapa'); fitBox(it.bb, 0.6); break; }
+    case 'verMapa': { const it = D.byKey.get(k); closeSheet(); sel = k; selPart = -1; setTab('mapa'); fitBox(it.bb, 0.6); break; }
     case 'baixa': baixa(k, +t.dataset.i); break;
     case 'desfazer': desfazer(k, +t.dataset.i); break;
     case 'share': { const tx = resumoTexto(); try { if (navigator.share) await navigator.share({ text: tx }); else { await navigator.clipboard.writeText(tx); toast('Resumo copiado.'); } } catch (_) { } break; }
