@@ -10,7 +10,9 @@ PWA de controle da colheita de soja da Fazenda Lagoa Formosa (pesagem, talhões 
 
 ## Mapa de Colheita (`mapa-colheita/`)
 
-PWA com o mapa dos talhões (KML) colorido por cultivar, planilha de plantio (Excel/CSV), baixa da colheita em sacas por cultivar de cada talhão, e resumos por cultivar e da safra. Funciona offline; os dados ficam no aparelho (IndexedDB) com backup em arquivo. Em `mapa-colheita/exemplo/` estão o KML da Lagoa Formosa e a planilha de plantio 2026/27 (montada a partir do PDF "Mapa de plantio").
+PWA com o mapa dos talhões colorido por cultivar, baixa da colheita em sacas **por cultivar de cada talhão** e resumos por cultivar e da safra. Já vem cadastrado com a Lagoa Formosa 2026/27: os 18 contornos do KML, o plantio do "Mapa de plantio" (17 talhões, 26 cultivares, 2.228,35 ha) e a demarcação de cada cultivar dentro do talhão, extraída do desenho do PDF. Funciona offline; os dados lançados ficam no aparelho (IndexedDB) com backup em arquivo.
 
-- **Instalar:** abra a pasta `mapa-colheita/` publicada, no Chrome (Android) toque em "Instalar app"; no iPhone, Safari → Compartilhar → "Adicionar à Tela de Início".
-- **Atualizar:** publique os arquivos novos. O app pega a versão nova sozinho ao abrir com internet (ou em Dados → "Atualizar o app"). Ao mudar o código, aumente `VERSION` em `sw.js`.
+- **Instalar:** abra o endereço publicado; no Chrome (Android) toque em "Instalar app"; no iPhone, Safari → Compartilhar → "Adicionar à Tela de Início".
+- **Atualizar:** publique os arquivos novos; o app pega a versão nova sozinho ao abrir com internet (ou Dados → "Atualizar o app"). Ao mudar o código, aumente `VERSION` em `sw.js`.
+- **Outro mapa/planilha:** Dados → importar KML e planilha (Talhão, Cultivar, Hectares, Plantio). Dados → "Restaurar dados da Lagoa Formosa" volta ao cadastro original sem perder a colheita lançada.
+- `tools/` tem os scripts que geraram os dados embutidos a partir do PDF e do KML (`exemplo/`, não publicado).
