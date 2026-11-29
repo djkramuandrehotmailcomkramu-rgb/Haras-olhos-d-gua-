@@ -166,7 +166,7 @@ select.pick{width:100%;min-height:48px;border-radius:12px;border:2px solid var(-
 /* =========================================================
    Mapa de Colheita — app único (HTML/CSS/JS), sem servidor.
    ========================================================= */
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const PALETTE = ['#F2C14E','#3FA7D6','#E4572E','#7BC043','#A855C7','#2EC4B6','#FF8FAB','#8D6E63','#1F5FBF','#FF9F1C','#9ACD32','#C2185B','#00897B','#6D4C41','#B39DDB','#D4E157','#546E7A','#EF6C00'];
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -834,7 +834,7 @@ function resumoTexto() {
   return t.trim();
 }
 function render() {
-  $('#sub').textContent = S.fazenda ? `${S.fazenda} · ${D.items.length} talhões · ${F0.format(D.stats.ha)} ha` : 'Importe o mapa e a planilha';
+  $('#sub').textContent = (S.fazenda ? `${S.fazenda} · ${D.items.length} talhões · ${F0.format(D.stats.ha)} ha` : 'Importe o mapa e a planilha') + ` · v${VERSION}`;
   renderMapa(); renderTalhoes(); renderCult(); renderResumo(); req();
 }
 function refresh() { derive(); save(); render(); }
@@ -1090,7 +1090,11 @@ window.addEventListener('resize', () => { sizeMap(); req(); });
   const saved = await Store.get('estado');
   if (saved && saved.geo) { S = Object.assign(freshState(), saved); S.ui = Object.assign(freshState().ui, saved.ui || {}); }
   try { navigator.storage?.persist?.(); } catch (_) { }
-  if (!Object.keys(S.geo).length && !Object.keys(S.plan).length) { loadSeed(); save(); }
+  /* aparelho vazio, ou estado de versão antiga (sem os dados cadastrados) da mesma fazenda: carrega os dados cadastrados e mantém a colheita lançada */
+  const vazio = !Object.keys(S.geo).length && !Object.keys(S.plan).length;
+  let antigo = false;
+  if (!vazio && !S.seedV) { try { const sd = JSON.parse(document.getElementById('seed').textContent); const ks = new Set(sd.geo.map(g => nameKey(g.nome))); antigo = Object.keys(S.geo).some(k => ks.has(k)); } catch (_) { } }
+  if (vazio || antigo) { loadSeed(); save(); if (antigo) setTimeout(() => toast('Dados da Lagoa Formosa atualizados. Colheita lançada mantida.'), 800); }
   derive(); render(); sizeMap();
   if (D.items.some(i => i.bb)) fitAll();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
