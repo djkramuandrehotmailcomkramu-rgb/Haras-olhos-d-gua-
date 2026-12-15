@@ -78,17 +78,26 @@ function importSeed() { // coletas da planilha, embutidas no app; entram uma vez
 }
 importSeed();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { toast('Sem espaço para salvar no aparelho'); } };
-const ui = { tab: 'home', period: 'd7', allRank: false, update: null, busy: false };
+const ui = { tab: 'home', period: 'd7', allRank: false, update: null, busy: false, year: new Date().getFullYear(), hist: 'all', hyear: new Date().getFullYear() };
 const readings = () => db.readings.filter(r => !r.deleted && FIELD[r.fieldId]);
 const getReading = (fid, date) => db.readings.find(r => r.id === fid + '|' + date && !r.deleted);
 
 const PERIODS = [['d1', 'Hoje'], ['d7', '7 dias'], ['d30', '30 dias'], ['safra', 'Safra']];
-const periodLabel = p => PERIODS.find(x => x[0] === p)[1];
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const MES3 = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const isMonth = p => /^m\d{4}-\d\d$/.test(p); // período de um mês: "m2026-11"
+const monthKey = (y, m) => `m${y}-${String(m + 1).padStart(2, '0')}`;
+const clampYear = y => Math.min(Math.max(y, 2020), new Date().getFullYear() + 1);
+const periodLabel = p => isMonth(p) ? `${MESES[+p.slice(6, 8) - 1]}/${p.slice(1, 5)}` : PERIODS.find(x => x[0] === p)[1];
 function range(p = ui.period) {
   const to = today();
   if (p === 'd1') return { from: to, to };
   if (p === 'd7') return { from: addDays(to, -6), to };
   if (p === 'd30') return { from: addDays(to, -29), to };
+  if (isMonth(p)) {
+    const y = +p.slice(1, 5), m = +p.slice(6, 8), from = `${y}-${pad(m)}-01`, end = iso(new Date(y, m, 0));
+    return { from, to: from > to || end <= to ? end : to };
+  }
   return { from: db.settings.season > to ? to : db.settings.season, to };
 }
 const periodText = (p = ui.period) => { const { from, to } = range(p); return from === to ? br(to) : `${br(from)} a ${br(to)}`; };
@@ -134,6 +143,11 @@ let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
 const buzz = () => navigator.vibrate?.(8);
 const chips = (cur, act = 'period') => `<div class="chips">${PERIODS.map(([id, l]) => `<button data-act="${act}" data-id="${id}" class="${id === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+const monthRow = (cur, act, yearAct, year) => { // Jan..Dez do ano escolhido; meses sem leituras ficam apagados
+  const have = new Set(readings().map(r => r.date.slice(0, 7))), now = today().slice(0, 7);
+  return `<div class="mhead"><span>Mês</span><div class="ystep"><button data-act="${yearAct}" data-id="-1" aria-label="Ano anterior">${I.back}</button><b>${year}</b><button data-act="${yearAct}" data-id="1" aria-label="Próximo ano">${I.fwd}</button></div></div>
+    <div class="chips months">${MES3.map((l, i) => { const k = monthKey(year, i), key = k.slice(1); return `<button data-act="${act}" data-id="${k}" class="${k === cur ? 'on' : ''}${have.has(key) ? '' : ' nodata'}${key === now ? ' now' : ''}" aria-label="${MESES[i]} de ${year}">${l}</button>`; }).join('')}</div>`;
+};
 const head = (title, right = '') => `<div class="head"><div><div class="cap">${esc(db.settings.farm)}</div><h1>${title}</h1></div>${right}</div>`;
 const shareBtn = `<button class="ibtn" data-act="share" aria-label="Enviar relatório">${I.share}</button>`;
 
@@ -183,7 +197,7 @@ function closeSheet() { if (layers.at(-1)?.type !== 'tab') closeTop(); }
 const nav = (title, sub = '', left = '') => `<div class="nav">${left || '<span></span>'}<b>${title}${sub ? `<small>${sub}</small>` : ''}</b><button class="ibtn" data-act="close" aria-label="Fechar">${I.close}</button></div>`;
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION = '2.7.0'; // mantenha igual ao VERSION de sw.js
+const APP_VERSION = '2.8.0'; // mantenha igual ao VERSION de sw.js
 const remoteVersion = async () => { // versão publicada no servidor (null = sem internet)
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000);
   try { const r = await fetch('sw.js?v=' + Date.now(), { cache: 'no-store', signal: ctl.signal }); if (!r.ok) return null; return (await r.text()).match(/VERSION\s*=\s*'pluvio-([^']+)'/)?.[1] ?? null; }
@@ -272,7 +286,7 @@ function viewHome() {
       <div class="grow"><div class="t tw">${esc(r.g.cover)}</div><div class="bar"><i style="width:${s.gmax ? r.mm / s.gmax * 100 : 0}%;--i:${i}"></i></div></div>
       <div class="mm"><b>${r.n ? fmt(r.mm) : '–'}<small>mm</small></b>${r.n ? delta(r.mm, s.mean) : '<span>sem leitura</span>'}</div>
     </button>`).join('');
-  return head('Painel', shareBtn) + chips(ui.period) + `
+  return head('Painel', shareBtn) + chips(ui.period) + monthRow(ui.period, 'period', 'year', ui.year) + `
     <div class="hero"><div class="k">Chuva acumulada na fazenda</div>
       <div class="big" data-count="${s.mean}">${fmt(s.mean)}<small>mm</small></div><div class="sub">${periodLabel(ui.period)} · ${periodText()} · média dos talhões</div></div>
     ${cta}
@@ -404,10 +418,14 @@ function padSave() {
 function viewHistory() {
   const by = {};
   for (const r of readings()) (by[r.date] ??= []).push(r);
-  const dates = Object.keys(by).sort().reverse();
+  let dates = Object.keys(by).sort().reverse();
   const h = head('Histórico', shareBtn);
   if (!dates.length) return h + `<div class="empty"><h3>Sem lançamentos</h3><p>Os dias lançados aparecem aqui. Toque em um dia para conferir ou corrigir.</p></div><button class="pill" data-act="launch">${I.plus}Lançar chuva</button>`;
-  return h + `<div class="panel">${dates.slice(0, 400).map(d => {
+  const key = ui.hist;
+  const filt = `<div class="chips">${[['all', 'Tudo'], ['d1', 'Hoje']].map(([id, l]) => `<button data-act="hist" data-id="${id}" class="${id === key ? 'on' : ''}">${l}</button>`).join('')}</div>` + monthRow(key, 'hist', 'hyear', ui.hyear);
+  if (key === 'd1') dates = dates.filter(d => d === today()); else if (isMonth(key)) dates = dates.filter(d => d.startsWith(key.slice(1)));
+  if (!dates.length) return h + filt + `<div class="empty"><h3>Nenhum lançamento</h3><p>${key === 'd1' ? 'Hoje ainda não foi lançado.' : `Sem leituras em ${periodLabel(key)}.`}</p>${key === 'd1' ? `<button class="pill" data-act="launch">${I.plus}Lançar chuva de hoje</button>` : ''}</div>`;
+  return h + filt + `<div class="panel">${dates.slice(0, 400).map(d => {
     const rs = by[d], mean = rs.reduce((a, r) => a + r.mm, 0) / rs.length;
     const gs = GAUGES.map(g => { const v = g.members.map(id => rs.find(r => r.fieldId === id)?.mm).filter(x => x != null); return { g, mm: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }; }).filter(x => x.mm != null);
     const top = gs.reduce((m, x) => x.mm > m.mm ? x : m);
@@ -447,15 +465,16 @@ function askUser(then) {
 
 /* ---------- relatórios ---------- */
 function openShare() {
-  let p = ui.period;
-  const body = () => `${chips(p, 'share-period')}<p class="hint" style="margin-top:-8px">${periodText(p)}</p>
+  let p = ui.period, y = isMonth(p) ? +p.slice(1, 5) : ui.year;
+  const body = () => `${chips(p, 'share-period')}${monthRow(p, 'share-period', 'share-year', y)}<p class="hint" style="margin-top:-6px">${periodLabel(p)} · ${periodText(p)}</p>
     <div class="stack" style="margin-top:0">
       <button class="pill wa" data-act="wa">Enviar no WhatsApp</button>
       <button class="pill" data-act="pdf">Salvar em PDF</button>
       <button class="pill" data-act="xlsx">Exportar para Excel</button>
       <button class="pill ghost" data-act="csv">Lista simples (CSV)</button>
-    </div>`;
-  openSheet(nav('Relatório') + `<div class="body" id="sharebody">${body()}</div>`, { init: w => { w.period = () => p; w.setPeriod = v => { p = v; $('#sharebody', w).innerHTML = body(); }; } });
+    </div>
+    <p class="note">No Excel, a aba "Filtro por mês" tem a seta de filtro nas colunas Data e Mês, com os 12 meses e a opção "Hoje".</p>`;
+  openSheet(nav('Relatório') + `<div class="body" id="sharebody">${body()}</div>`, { init: w => { w.period = () => p; w.setPeriod = v => { p = v; if (isMonth(v)) y = +v.slice(1, 5); $('#sharebody', w).innerHTML = body(); }; w.setYear = d => { y = clampYear(y + d); if (isMonth(p)) p = monthKey(y, +p.slice(6, 8) - 1); $('#sharebody', w).innerHTML = body(); }; } });
 }
 const sharePeriod = () => sheets.at(-1)?.period?.() || ui.period;
 function waText(p) {
@@ -524,21 +543,25 @@ function makeCsv(p) {
 /* Excel (.xlsx) gerado no próprio aparelho, sem biblioteca: linhas = pluviômetros, colunas = datas, primeira linha e duas primeiras colunas congeladas. */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-function zip(files, type) { // zip sem compressão
+async function deflateRaw(bytes) { // comprime quando o aparelho sabe; senão guarda sem compressão
+  if (typeof CompressionStream === 'undefined') return null;
+  try { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); } catch { return null; }
+}
+async function zip(files, type) {
   const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
   const u16 = n => [n & 255, (n >> 8) & 255], u32 = n => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >> 24) & 255];
   for (const f of files) {
-    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
-    const head = new Uint8Array([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0)]);
+    const name = enc.encode(f.name), raw = enc.encode(f.data), crc = crc32(raw), z = await deflateRaw(raw), method = z && z.length < raw.length ? 8 : 0, data = method ? z : raw;
+    const head = new Uint8Array([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(method), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(raw.length), ...u16(name.length), ...u16(0)]);
     parts.push(head, name, data);
-    cen.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), name);
+    cen.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(method), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(raw.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), name);
     off += head.length + name.length + data.length;
   }
   const size = cen.reduce((a, b) => a + b.length, 0);
   parts.push(...cen, new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(size), ...u32(off), 0, 0]));
   return new Blob(parts, { type });
 }
-function makeXlsx(p) {
+async function makeXlsx(p) {
   const s = stats(p);
   const dates = [...new Set(readings().filter(r => r.date >= s.from && r.date <= s.to).map(r => r.date))].sort();
   if (!dates.length) return null;
@@ -559,21 +582,32 @@ function makeXlsx(p) {
   const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   // Congelados: linha 1 (datas) e colunas A e B (nome e acumulado). Colunas estreitas para o painel fixo caber na tela do celular.
   const sheet = `${head}<worksheet ${ns}><sheetViews><sheetView workbookViewId="0" tabSelected="1" showGridLines="0"><pane xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight" state="frozen"/><selection pane="topRight" activeCell="C1" sqref="C1"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/><selection pane="bottomRight" activeCell="C2" sqref="C2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols><col min="1" max="1" width="17" customWidth="1"/><col min="2" max="2" width="11.5" customWidth="1"/><col min="3" max="${dates.length + 2}" width="8.5" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData></worksheet>`;
+  // 2ª aba: todas as leituras em lista, com filtro do Excel. A data é uma data de verdade: o Excel agrupa por ano, mês e dia e oferece "Hoje".
+  const serial = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8)) - Date.UTC(1899, 11, 30)) / 864e5);
+  const list = readings().slice().sort((a, b) => b.date.localeCompare(a.date) || FIELDS.indexOf(FIELD[a.fieldId]) - FIELDS.indexOf(FIELD[b.fieldId]));
+  const rows2 = [`<row r="1" ht="24" customHeight="1">${['Data', 'Ano', 'Mês', 'Dia', 'Pluviômetro', 'Talhão', 'Chuva (mm)', 'Lançado por'].map((h, i) => txt(1, i, h, 1)).join('')}</row>`];
+  list.forEach((r, k) => { // estilos: 10-15 = data, centro e esquerda (claro/cinza); 2 e 5 = número
+    const n = k + 2, z = k % 2, d = r.date, m = +d.slice(5, 7), sD = z ? 11 : 10, sC = z ? 13 : 12, sL = z ? 15 : 14;
+    rows2.push(`<row r="${n}">${num(n, 0, serial(d), sD)}${num(n, 1, +d.slice(0, 4), sC)}${txt(n, 2, `${String(m).padStart(2, '0')} - ${MESES[m - 1]}`, sL)}${num(n, 3, +d.slice(8), sC)}${txt(n, 4, GAUGE_OF[r.fieldId].num, sC)}${txt(n, 5, FIELD[r.fieldId].name, sL)}${num(n, 6, r.mm, z ? 5 : 2)}${r.user ? txt(n, 7, r.user, sL) : blank(n, 7, sL)}</row>`);
+  });
+  const last = list.length + 1, widths = [13, 7, 15, 6, 13, 17, 12, 14];
+  const sheet2 = `${head}<worksheet ${ns}><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/><selection pane="topRight" activeCell="B1" sqref="B1"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/><selection pane="bottomRight" activeCell="B2" sqref="B2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows2.join('')}</sheetData><autoFilter ref="A1:H${last}"/></worksheet>`;
   const fill = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`;
-  const xf = (font, fl, h) => `<xf numFmtId="0" fontId="${font}" fillId="${fl}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center"/></xf>`;
-  const styles = `${head}<styleSheet ${ns}><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>`
+  const xf = (font, fl, h, nf = 0) => `<xf numFmtId="${nf}" fontId="${font}" fillId="${fl}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="${nf ? 1 : 0}" applyAlignment="1"><alignment horizontal="${h}" vertical="center"/></xf>`;
+  const styles = `${head}<styleSheet ${ns}><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>`
     + `<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('FF000000')}${fill('FFFFFFFF')}${fill('FFE3E3E3')}${fill('FFBDBDBD')}</fills>`
     + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCFCFCF"/></left><right style="thin"><color rgb="FFCFCFCF"/></right><top style="thin"><color rgb="FFCFCFCF"/></top><bottom style="thin"><color rgb="FFCFCFCF"/></bottom><diagonal/></border></borders>`
     + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
-    + `<cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(2, 2, 'center')}${xf(0, 3, 'right')}${xf(1, 3, 'left')}${xf(1, 3, 'right')}${xf(0, 4, 'right')}${xf(1, 4, 'left')}${xf(1, 4, 'right')}${xf(1, 5, 'left')}${xf(1, 5, 'right')}</cellXfs>`
+    + `<cellXfs count="16"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(2, 2, 'center')}${xf(0, 3, 'right')}${xf(1, 3, 'left')}${xf(1, 3, 'right')}${xf(0, 4, 'right')}${xf(1, 4, 'left')}${xf(1, 4, 'right')}${xf(1, 5, 'left')}${xf(1, 5, 'right')}${xf(0, 3, 'center', 164)}${xf(0, 4, 'center', 164)}${xf(0, 3, 'center')}${xf(0, 4, 'center')}${xf(0, 3, 'left')}${xf(0, 4, 'left')}</cellXfs>`
     + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  return zip([
-    { name: '[Content_Types].xml', data: `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+  return await zip([
+    { name: '[Content_Types].xml', data: `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
     { name: '_rels/.rels', data: `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: 'xl/workbook.xml', data: `${head}<workbook ${ns} xmlns:r="${rel}"><sheets><sheet name="Chuva" sheetId="1" r:id="rId1"/></sheets></workbook>` },
-    { name: 'xl/_rels/workbook.xml.rels', data: `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: `${head}<workbook ${ns} xmlns:r="${rel}"><sheets><sheet name="Chuva" sheetId="1" r:id="rId1"/><sheet name="Filtro por mês" sheetId="2" r:id="rId3"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="1" hidden="1">'Filtro por mês'!$A$1:$H$${last}</definedName></definedNames></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/><Relationship Id="rId3" Type="${rel}/worksheet" Target="worksheets/sheet2.xml"/></Relationships>` },
     { name: 'xl/styles.xml', data: styles },
     { name: 'xl/worksheets/sheet1.xml', data: sheet },
+    { name: 'xl/worksheets/sheet2.xml', data: sheet2 },
   ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
 const fileStamp = p => { const r = range(p); return `${r.from}_a_${r.to}`; };
@@ -597,6 +631,10 @@ function restore(text) {
 const actions = {
   close: closeSheet,
   period: el => { ui.period = el.dataset.id; render(); },
+  year: el => { ui.year = clampYear(ui.year + +el.dataset.id); if (isMonth(ui.period)) ui.period = monthKey(ui.year, +ui.period.slice(6, 8) - 1); render(); },
+  hist: el => { ui.hist = el.dataset.id; if (isMonth(ui.hist)) ui.hyear = +ui.hist.slice(1, 5); render({ still: true }); },
+  hyear: el => { ui.hyear = clampYear(ui.hyear + +el.dataset.id); if (isMonth(ui.hist)) ui.hist = monthKey(ui.hyear, +ui.hist.slice(6, 8) - 1); render({ still: true }); },
+  'share-year': el => sheets.at(-1).setYear(+el.dataset.id),
   allrank: () => { ui.allRank = !ui.allRank; render({ still: true }); },
   launch: () => openLaunch(),
   'launch-field': el => { closeSheet(); openLaunch(today(), el.dataset.id); },
@@ -631,7 +669,7 @@ const actions = {
     catch (e) { console.error(e); toast('Não foi possível gerar o PDF'); }
     el.disabled = false; el.textContent = 'Salvar em PDF';
   },
-  xlsx: () => { const p = sharePeriod(), b = makeXlsx(p); if (!b) return toast('Não há leituras neste período'); deliver(b, `chuva-${fileStamp(p)}.xlsx`, 'Chuva (Excel)'); },
+  xlsx: async () => { const p = sharePeriod(), b = await makeXlsx(p); if (!b) return toast('Não há leituras neste período'); deliver(b, `chuva-${fileStamp(p)}.xlsx`, 'Chuva (Excel)'); },
   csv: () => { const p = sharePeriod(); deliver(makeCsv(p), `chuva-${fileStamp(p)}.csv`, 'Leituras de chuva'); },
   backup,
   restore: () => $('#file').click(),

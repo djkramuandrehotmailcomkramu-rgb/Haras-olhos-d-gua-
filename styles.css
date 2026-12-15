@@ -184,3 +184,14 @@ button.row:disabled{opacity:.6}
 .gval{flex:none;min-width:58px;text-align:right;font-size:22px;font-weight:200;letter-spacing:-.02em;color:var(--tx3)}
 .gauge.ok .gval{color:var(--tx)}
 .gval small{font-size:12px;font-weight:300;color:var(--tx2);margin-left:3px}
+
+/* ---------- filtro por mês ---------- */
+.mhead{display:flex;justify-content:space-between;align-items:center;margin:-10px 4px 8px;font-size:13px;color:var(--tx2)}
+.ystep{display:flex;align-items:center;gap:2px}
+.ystep b{min-width:46px;text-align:center;font-weight:500;color:var(--tx);font-size:14px}
+.ystep button{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;color:var(--tx2)}
+.ystep svg{width:16px;height:16px}
+.chips.months{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;overflow:visible}
+.chips.months button{padding:6px 0;min-height:36px;font-size:13px;justify-content:center}
+.chips.months button.nodata:not(.on){opacity:.4}
+.chips.months button.now:not(.on){border-color:var(--orange);color:var(--tx)}
