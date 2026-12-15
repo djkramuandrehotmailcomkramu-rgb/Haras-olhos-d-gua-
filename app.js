@@ -197,7 +197,7 @@ function closeSheet() { if (layers.at(-1)?.type !== 'tab') closeTop(); }
 const nav = (title, sub = '', left = '') => `<div class="nav">${left || '<span></span>'}<b>${title}${sub ? `<small>${sub}</small>` : ''}</b><button class="ibtn" data-act="close" aria-label="Fechar">${I.close}</button></div>`;
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION = '2.8.0'; // mantenha igual ao VERSION de sw.js
+const APP_VERSION = '2.8.1'; // mantenha igual ao VERSION de sw.js
 const remoteVersion = async () => { // versão publicada no servidor (null = sem internet)
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000);
   try { const r = await fetch('sw.js?v=' + Date.now(), { cache: 'no-store', signal: ctl.signal }); if (!r.ok) return null; return (await r.text()).match(/VERSION\s*=\s*'pluvio-([^']+)'/)?.[1] ?? null; }
