@@ -149,7 +149,7 @@ const monthRow = (cur, act, yearAct, year) => { // Jan..Dez do ano escolhido; me
     <div class="chips months">${MES3.map((l, i) => { const k = monthKey(year, i), key = k.slice(1); return `<button data-act="${act}" data-id="${k}" class="${k === cur ? 'on' : ''}${have.has(key) ? '' : ' nodata'}${key === now ? ' now' : ''}" aria-label="${MESES[i]} de ${year}">${l}</button>`; }).join('')}</div>`;
 };
 const head = (title, right = '') => `<div class="head"><div><div class="cap">${esc(db.settings.farm)}</div><h1>${title}</h1></div>${right}</div>`;
-const shareBtn = `<button class="ibtn" data-act="share" aria-label="Enviar relatório">${I.share}</button>`;
+const shareBtn = `<button class="sharebtn" data-act="share" aria-label="Enviar relatório: WhatsApp, PDF ou Excel">${I.share}<span>Enviar</span></button>`;
 
 /* ---------- botão voltar ----------
    Cada janela aberta (ficha, lançamento, teclado, relatório) e cada aba fora do Painel vira uma "camada" no histórico do navegador.
@@ -197,7 +197,7 @@ function closeSheet() { if (layers.at(-1)?.type !== 'tab') closeTop(); }
 const nav = (title, sub = '', left = '') => `<div class="nav">${left || '<span></span>'}<b>${title}${sub ? `<small>${sub}</small>` : ''}</b><button class="ibtn" data-act="close" aria-label="Fechar">${I.close}</button></div>`;
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION = '2.8.1'; // mantenha igual ao VERSION de sw.js
+const APP_VERSION = '2.8.2'; // mantenha igual ao VERSION de sw.js
 const remoteVersion = async () => { // versão publicada no servidor (null = sem internet)
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000);
   try { const r = await fetch('sw.js?v=' + Date.now(), { cache: 'no-store', signal: ctl.signal }); if (!r.ok) return null; return (await r.text()).match(/VERSION\s*=\s*'pluvio-([^']+)'/)?.[1] ?? null; }
